@@ -27,6 +27,8 @@ fn v3(v: &Value) -> Option<[f64; 3]> {
 pub(crate) struct Rec {
     pub ids: Vec<u64>,
     pub label: String,
+    /// What the guide says for this step until the user writes a heading.
+    plain: String,
     /// Where the automatic layout puts it, along the state's axis.
     dist: f64,
     /// The way the user moved it, in straight legs, instead of the automatic one.
@@ -68,6 +70,8 @@ pub(crate) struct State {
     /// The guide's heading and opening words, when the user has written them.
     title: String,
     pub intro: String,
+    /// A video shows it coming apart, not being built.
+    pub apart: bool,
     /// How many times the player was fed, so each press plays again.
     plays: u64,
     big: usize,
@@ -91,11 +95,13 @@ impl State {
             flip: d["flip"].as_bool().unwrap_or(false),
             waiting: ids(&d["waiting"]).unwrap_or_default(),
             mark: d["mark"].as_u64().unwrap_or(u64::MAX),
+            apart: d["apart"].as_bool().unwrap_or(false),
             plays: d["plays"].as_u64().unwrap_or(0),
             by: d["by"].as_f64().unwrap_or(50.0),
             steps: d["steps"].as_array()?.iter().map(|s| Rec {
                 ids: ids(&s["ids"]).unwrap_or_default(),
                 label: text(&s["label"]),
+                plain: text(&s["plain"]),
                 dist: s["dist"].as_f64().unwrap_or(0.0),
                 way: s["way"].as_array().map(|w| w.iter().filter_map(v3).collect()),
                 still: s["still"].as_bool().unwrap_or(false),
@@ -111,10 +117,10 @@ impl State {
         })
     }
     fn write(&self) -> Value {
-        let steps: Vec<Value> = self.steps.iter().map(|s| json!({"ids": s.ids, "label": s.label, "dist": s.dist, "way": s.way, "still": s.still, "auto": s.auto,
+        let steps: Vec<Value> = self.steps.iter().map(|s| json!({"ids": s.ids, "label": s.label, "plain": s.plain, "dist": s.dist, "way": s.way, "still": s.still, "auto": s.auto,
             "title": s.title, "text": s.text, "group": s.group.as_ref().map(|g| g.write())})).collect();
         json!({"version": 3, "scope": self.scope, "scope_name": self.scope_name, "only": self.only, "outer": self.outer.as_ref().map(|o| o.write()),
-            "axis": self.axis, "gap": self.gap, "pos": self.pos, "one": self.one, "flip": self.flip, "waiting": self.waiting, "mark": self.mark, "plays": self.plays, "by": self.by, "steps": steps,
+            "axis": self.axis, "gap": self.gap, "pos": self.pos, "one": self.one, "flip": self.flip, "waiting": self.waiting, "mark": self.mark, "plays": self.plays, "apart": self.apart, "by": self.by, "steps": steps,
             "home": self.home, "big": self.big, "title": self.title, "intro": self.intro})
     }
     fn load() -> Res<Option<State>> {
@@ -379,6 +385,7 @@ fn stack(st: &mut State, parts: &[Part]) {
     let mut home: Vec<bool> = st.steps.iter().zip(&auto).map(|(s, a)| !a && (s.way.is_none() || s.still)).collect();
     if !home.contains(&true) && auto.get(st.big) == Some(&true) { home[st.big] = true }
     for (s, d) in st.steps.iter_mut().zip(order::lay_out(parts, &steps, &auto, &home, st.axis, st.gap, st.flip)) { s.dist = d }
+    for (k, t) in plain_titles(st, parts).into_iter().enumerate() { st.steps[k].plain = t }
 }
 
 /// Where the design has the state's parts now, for those not yet known.
@@ -512,7 +519,7 @@ fn analyse(scope: u64, old: Option<State>, fresh: bool) -> Res<State> {
     };
     let mut st = State { scope, scope_name: name.clone(), only, gap: 15.0, by: 50.0, pos: 100.0, one: true, outer: same.and_then(|o| o.outer.clone()),
         title: same.map(|o| o.title.clone()).unwrap_or_default(), intro: same.map(|o| o.intro.clone()).unwrap_or_default(),
-        home: same.map(|o| o.home.clone()).unwrap_or_default(), plays: old.as_ref().map_or(0, |o| o.plays), ..State::default() };
+        home: same.map(|o| o.home.clone()).unwrap_or_default(), plays: old.as_ref().map_or(0, |o| o.plays), apart: same.is_some_and(|o| o.apart), ..State::default() };
     let parts = measure(&d, &st)?;
     if parts.len() < 2 {
         let n = c.map_or(0, bodies);
@@ -631,12 +638,7 @@ fn help() -> Vec<Datum> {
     d
 }
 
-/// The plain instruction for each step, for the ones the user hasn't put into words.
-fn titles(st: &State) -> Res<Vec<String>> {
-    clear_live()?;
-    let parts = measure(&Design::read()?, st)?;
-    Ok(plain_titles(st, &parts))
-}
+/// The plain instruction for each step.
 pub(crate) fn plain_titles(st: &State, parts: &[Part]) -> Vec<String> {
     let steps = steps_of(st, parts);
     let to = order::into(parts, &steps, st.axis);
@@ -648,13 +650,6 @@ pub(crate) fn plain_titles(st: &State, parts: &[Part]) -> Vec<String> {
 }
 pub(crate) fn steps_of(st: &State, parts: &[Part]) -> Vec<Step> {
     st.steps.iter().map(|s| Step { parts: s.ids.iter().filter_map(|id| parts.iter().position(|p| p.id == *id)).collect() }).collect()
-}
-/// A step's plain title, with the view left as it was.
-fn titles_shown(st: &mut State, k: usize) -> Res<String> {
-    let t = titles(st)?.swap_remove(k);
-    show_at(st)?;
-    st.save()?;
-    Ok(t)
 }
 /// What to call the guide until the user says: the component's name, or the design's.
 fn file_title(st: &State) -> Res<String> {
@@ -686,12 +681,49 @@ fn light(st: &State, ids: &[u64]) -> Res<()> {
     run("select.set", json!({"items": items}))?;
     Ok(())
 }
+/// The steps an agent names: each by its name in the list, a part's name, or a part's id. A name
+/// that fits nothing is refused with the names that there are, so nothing else moves in its place.
+fn named(st: &State, asked: &[Value]) -> Res<Vec<usize>> {
+    let d = Design::read()?;
+    let part = |id: u64| d.owner(id).and_then(|c| c["name"].as_str()).unwrap_or("").to_lowercase();
+    let mut out: Vec<usize> = vec![];
+    for a in asked {
+        let t = a.as_str().map_or_else(|| a.to_string(), str::to_string).trim().to_lowercase();
+        let id = t.parse::<u64>().ok();
+        let find = |f: &dyn Fn(&Rec) -> bool| -> Vec<usize> { (0..st.steps.len()).filter(|&k| f(&st.steps[k])).collect() };
+        let mut hit = find(&|s| id.is_some_and(|i| s.ids.contains(&i)) || s.label.to_lowercase() == t);
+        if hit.is_empty() { hit = find(&|s| s.ids.iter().any(|i| part(*i) == t)) }
+        if hit.is_empty() && t.len() > 2 { hit = find(&|s| s.label.to_lowercase().contains(&t) || s.ids.iter().any(|i| part(*i).contains(&t))) }
+        if hit.is_empty() { return fail(format!("No part is called {t:?}. There are: {}.", st.steps.iter().rev().map(|s| s.label.as_str()).collect::<Vec<_>>().join("; "))) }
+        out.extend(hit);
+    }
+    out.sort_unstable();
+    out.dedup();
+    Ok(out)
+}
+/// What an agent needs to know to work with the steps.
+fn describe_steps(st: &State) -> Res<Value> {
+    let d = Design::read()?;
+    let n = st.steps.len();
+    let steps: Vec<Value> = (0..n).rev().map(|k| {
+        let s = &st.steps[k];
+        let parts: Vec<Value> = s.ids.iter().map(|i| json!({"id": i, "name": d.owner(*i).and_then(|c| c["name"].as_str())})).collect();
+        json!({"step": n - k, "name": s.label, "parts": parts, "group": s.group.is_some(), "still": s.still,
+            "move": if s.still || st.way(k).is_empty() { "none" } else if s.way.is_some() { "by hand" } else { "exploded" }, "path_mm": st.way(k),
+            "heading": if s.title.is_empty() { &s.plain } else { &s.title }, "heading_is_automatic": s.title.is_empty(), "instructions": s.text})
+    }).collect();
+    Ok(json!({"working_on": st.scope_name, "inside_a_group": st.outer.is_some(), "direction": format!("{}{}", if st.flip { "-" } else { "" }, ["X", "Y", "Z"][st.axis]),
+        "spacing_mm": st.gap, "arrow_mm": st.by, "one_at_a_time": st.one, "percent_apart": st.pos, "title": st.title, "introduction": st.intro,
+        "video_shows": if st.apart { "taken apart" } else { "built" }, "steps_first_off_first": steps,
+        "how_to": "Steps are numbered in the order they come off; building goes the other way. Name parts with `parts` in explode, reset, still, group, join, split, undo-move, earlier, later and the move commands; without it they act on what is picked, or on everything for explode and reset. Write each step's heading and instructions with set-words: the heading is the caption in a video, the instructions are what is said. Then make-guide, or video."}))
+}
 /// The steps picked: those highlighted in the model, else those in the list.
 fn any_picked(st: &State, p: &Value) -> Res<Vec<usize>> {
     if let Some(a) = p["ids"].as_array() {
         let ids: Vec<u64> = a.iter().filter_map(Value::as_u64).collect();
         return Ok((0..st.steps.len()).filter(|&k| st.steps[k].ids.iter().any(|i| ids.contains(i))).collect());
     }
+    if let Some(a) = p["parts"].as_array().filter(|a| !a.is_empty()) { return named(st, a) }
     let ids = highlighted(st)?;
     if !ids.is_empty() { return Ok((0..st.steps.len()).filter(|&k| st.steps[k].ids.iter().any(|i| ids.contains(i))).collect()) }
     // A row that is gone, its step joined to another, is not picked any more.
@@ -713,6 +745,12 @@ impl exports::craft::plugin::entry::Guest for Plugin {
     fn execute(entry: String, params: String) -> Result<String, PluginError> {
         let p: Value = serde_json::from_str(&params).or_else(|e| fail(e))?;
         let mut old = State::load()?;
+        if entry == "describe" {
+            return match &old {
+                Some(o) => Ok(describe_steps(o)?.to_string()),
+                None => Ok(json!({"started": false, "how_to": "Call explode-studio.open first: it sorts the design's parts into steps and moves nothing. If it says loose_bodies, call bodies-to-parts."}).to_string()),
+            };
+        }
         let mut took = false;
         // A part made ready with Place by hand was dragged for the view, not for the design.
         if let Some(o) = &mut old && entry != "pick" {
@@ -735,7 +773,7 @@ impl exports::craft::plugin::entry::Guest for Plugin {
                 let n = d.comp(0).map_or(0, bodies);
                 if d.children(0).len() < 2 && n > 1 {
                     say(&[format!("This design is {n} loose bodies."), "Only parts can move, so first:".into(), "1. Open the More tab above.".into(), "2. Press Bodies to parts.".into(), "Undo puts the bodies back.".into()])?;
-                    return Ok(json!({"loose_bodies": n}).to_string());
+                    return Ok(json!({"loose_bodies": n, "how_to": "Only parts can move. Call bodies-to-parts, which makes each body a part, then describe."}).to_string());
                 }
                 need(None)?
             }
@@ -785,7 +823,8 @@ impl exports::craft::plugin::entry::Guest for Plugin {
             "x-minus" | "x-plus" | "y-minus" | "y-plus" | "z-minus" | "z-plus" => {
                 let axis = (entry.as_bytes()[0] - b'x') as usize;
                 let mut leg = [0.0; 3];
-                leg[axis] = if entry.ends_with("plus") { st.by } else { -st.by };
+                let by = p["by"].as_f64().unwrap_or(st.by).abs();
+                leg[axis] = if entry.ends_with("plus") { by } else { -by };
                 let r = picked(&st, &p)?;
                 let ids: Vec<u64> = r.iter().map(|&k| st.steps[k].ids[0]).collect();
                 let mut low = usize::MAX;
@@ -836,7 +875,7 @@ impl exports::craft::plugin::entry::Guest for Plugin {
                 st.save()?;
                 fill(&st)?;
                 // A script has no dialogs; its group keeps the plain name until it gives one.
-                if !p["ids"].is_array() { craft::plugin::forms::open("set-words", &json!({"step": st.steps.len() - at, "title": titles_shown(&mut st, at)?, "text": "", "name": format!("Group {n}")}).to_string())? }
+                if p["panel"].is_string() { craft::plugin::forms::open("set-words", &json!({"step": st.steps.len() - at, "title": st.steps[at].plain, "text": "", "name": format!("Group {n}")}).to_string())? }
                 return Ok(json!({"group": n, "step": st.steps.len() - at}).to_string());
             }
             "open-group" => {
@@ -946,32 +985,28 @@ if let Some(g) = st.steps[k].group.take() {
                 if m.is_empty() { return fail("Nothing is moved yet, so there is no exploded view to save.") }
                 run("explode.create", json!({"name": name, "moves": m}))?;
             }
-            "words" => {
+            // Pressed in the panel: the dialog, filled in.
+            "set-words" if p["panel"].is_string() => {
                 let k = picked(&st, &p)?[0];
                 let s = &st.steps[k];
-                let (own, text) = (s.title.clone(), s.text.clone());
-                let title = if own.is_empty() {
-                    let auto = titles(&st)?.swap_remove(k);
-                    // Measuring put the design together: take it apart again behind the dialog.
-                    show_at(&mut st)?;
-                    st.save()?;
-                    auto
-                } else { own };
-                craft::plugin::forms::open("set-words", &json!({"step": st.steps.len() - k, "title": title, "text": text, "name": st.steps[k].group.as_ref().map_or("", |g| g.scope_name.as_str())}).to_string())?;
+                craft::plugin::forms::open("set-words", &json!({"step": st.steps.len() - k, "title": if s.title.is_empty() { &s.plain } else { &s.title }, "text": s.text,
+                    "name": s.group.as_ref().map_or("", |g| g.scope_name.as_str())}).to_string())?;
                 return Ok("{}".into());
             }
             "set-words" => {
-                let k = p["step"].as_u64().unwrap_or(0) as usize;
+                let k = match p["step"].as_u64() { Some(k) => k as usize, None => st.steps.len() - picked(&st, &p)?[0] };
                 let Some(at) = st.steps.len().checked_sub(k).filter(|at| *at < st.steps.len()) else { return fail(format!("There is no step {k}.")) };
-                let auto = titles(&st)?.swap_remove(at);
+                let auto = st.steps[at].plain.clone();
                 if let (Some(g), Some(n)) = (&mut st.steps[at].group, p["name"].as_str().map(str::trim).filter(|n| !n.is_empty())) { g.scope_name = n.into(); restacked = true }
-                let t = p["title"].as_str().unwrap_or("").trim();
-                st.steps[at].title = if t == auto { String::new() } else { t.into() };
-                st.steps[at].text = p["text"].as_str().unwrap_or("").trim().into();
+                // What isn't given stays as it was.
+                if let Some(t) = p["title"].as_str().map(str::trim) { st.steps[at].title = if t == auto { String::new() } else { t.into() } }
+                if let Some(t) = p["text"].as_str() { st.steps[at].text = t.trim().into() }
             }
-            "guide" => {
+            "make-guide" | "video" if p["panel"].is_string() => {
                 let top = st.clone().close();
-                craft::plugin::forms::open("make-guide", &json!({"title": if top.title.is_empty() { file_title(&top)? } else { top.title.clone() }, "intro": top.intro}).to_string())?;
+                let mut f = json!({"title": if top.title.is_empty() { file_title(&top)? } else { top.title.clone() }, "intro": top.intro});
+                if entry == "video" { f["shows"] = json!(if top.apart { "taken apart" } else { "built" }) }
+                craft::plugin::forms::open(&entry, &f.to_string())?;
                 return Ok("{}".into());
             }
             // The moves as they are, in a page that is already open beside SolidCraft, or will be.
@@ -985,7 +1020,7 @@ if let Some(g) = st.steps[k].group.take() {
                 // A different number each time, in any design.
                 let stamp = (st.plays + 1) * 1000 + (st.mark ^ parts.len() as u64) % 1000;
                 let heading = file_title(&top)?;
-                let (page, steps, _) = crate::guide::page(&top, &d, &parts, &heading, Some(stamp))?;
+                let (page, steps, _) = crate::guide::page(&top, &d, &parts, &heading, Some(stamp), None)?;
                 craft::plugin::files::write_file("guides", "Explode Studio player.html", page.as_bytes())?;
                 craft::plugin::files::write_file("guides", "Explode Studio player.js", format!("explodePlayer({stamp})").as_bytes())?;
                 let first = st.plays == 0;
@@ -995,25 +1030,28 @@ if let Some(g) = st.steps[k].group.take() {
                 fill_with(&st, if first { &["PLAYING IN YOUR BROWSER", "> First time: open the file", "   Explode Studio player.html", "   in your guides folder.", "> Leave it open. It plays again", "   each time you press this."] } else { &[] })?;
                 return Ok(json!({"file": "Explode Studio player.html", "steps": steps}).to_string());
             }
-            "make-guide" => {
+            "make-guide" | "video" => {
                 // The guide is always of the whole design, its groups included.
                 let mut top = st.clone().close();
                 if let Some(t) = p["title"].as_str() { top.title = t.trim().into() }
                 if let Some(t) = p["intro"].as_str() { top.intro = t.trim().into() }
+                if let Some(t) = p["shows"].as_str() { top.apart = t.contains("apart") }
+                if entry == "video" && top.apart && !(0..top.steps.len()).any(|k| !top.way(k).is_empty()) { return fail("Nothing comes apart yet: use Explode or Move first, or make a video of it being built.") }
                 let heading = if top.title.is_empty() { file_title(&top)? } else { top.title.clone() };
                 clear_live()?;
                 let d = Design::read()?;
                 let parts = measure(&d, &top)?;
                 stack(&mut top, &parts);
-                let (page, steps, missed) = crate::guide::page(&top, &d, &parts, &heading, None)?;
+                let (page, steps, missed) = crate::guide::page(&top, &d, &parts, &heading, None, (entry == "video").then_some(if top.apart { "apart" } else { "build" }))?;
                 let name: String = heading.chars().map(|c| if c.is_alphanumeric() || " ._-".contains(c) { c } else { ' ' }).collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ");
-                let file = format!("{} guide.html", if name.is_empty() { "Assembly" } else { &name });
+                let file = format!("{} {}.html", if name.is_empty() { "Assembly" } else { &name }, if entry == "video" { "video" } else { "guide" });
                 // Without an approved folder the host stops the run here and says so itself.
                 craft::plugin::files::write_file("guides", &file, page.as_bytes())?;
-                if let Some(o) = &mut st.outer { (o.title, o.intro) = (top.title, top.intro) } else { st = top }
+                if let Some(o) = &mut st.outer { (o.title, o.intro, o.apart) = (top.title, top.intro, top.apart) } else { st = top }
                 show_at(&mut st)?;
                 st.save()?;
-                fill(&st)?;
+                let video = ["READY FOR HELP VIDEO STUDIO", "> Open Help Video Studio and press", "   From a 3D guide…", "> Choose the file ending in", "   video.html, in your guides folder."];
+                fill_with(&st, if entry == "video" { &video } else { &[] })?;
                 return Ok(json!({"file": file, "bytes": page.len(), "steps": steps, "parts": parts.len(), "left_out": missed}).to_string());
             }
             e => return fail(format!("no entry `{e}`")),

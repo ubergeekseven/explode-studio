@@ -147,7 +147,8 @@ function labels(){const s=$('#lab');s.replaceChildren();if(!names)return;const w
     for(const l of L){const mk=(t,a)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);return s.appendChild(e)};mk('line',{x1:l.x,y1:l.y,x2:edge,y2:l.ly});mk('circle',{cx:l.x,cy:l.y,r:2.5});mk('text',{x:edge+(r?5:-5),y:l.ly+4,'text-anchor':r?'start':'end'}).textContent=(l.n>1?l.n+' × ':'')+l.t}})}
 // ---------- drawing loop ----------
 let dirty=true,last=0;const redraw=()=>{dirty=true};
-function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+let filming=false;
+function frame(now){if(filming)return;const dt=Math.min(.05,(now-last)/1000);last=now;
   if(mode==='build'&&t<1){t=still?1:Math.min(1,t+dt/1.25);dirty=true;if(t===1&&playing)setTimeout(()=>{if(playing&&t===1)cur<N-1?step(cur+1):play(false)},900)}
   if(mode==='apart'&&playing){if(wait>0)wait-=dt;else{const n=line.length,T=seq?n*Math.max(.4,Math.min(1.3,16/Math.max(n,1))):2.4;apart=Math.max(0,Math.min(1,apart+pdir*dt/T));if(apart===0||apart===1){pdir=apart?-1:1;wait=1.1}slide();dirty=true}}
   if(mode==='apart'&&gT!=null){const k=still?1:1-Math.exp(-dt*5);apart+=(gT-apart)*k;if(Math.abs(gT-apart)<.002){apart=gT;gT=null}slide();dirty=true}
@@ -202,6 +203,23 @@ const h0=location.hash.match(/step=(\d+)/);if(h0)cur=Math.min(N,Math.max(1,+h0[1
 // The player SolidCraft's Play button feeds: it asks the small file beside it whether there is something newer.
 if(D.player){const ask=()=>{const s=document.createElement('script');s.src='Explode Studio player.js?'+Date.now();s.onload=s.onerror=()=>s.remove();document.head.append(s)};window.explodePlayer=n=>{if(n!==D.player)location.reload()};setInterval(ask,700);
   apart=0;setMode('apart');play(true)}
+// For a program that makes videos: it asks for the steps, then for the picture at any moment of each one.
+// Nothing here runs by the clock, so the same moment always gives the same picture.
+window.hvsScene=(()=>{let kind='build',W=1920,H=1080,cams=[],out=null,S=[];
+  const LEAD=.5,GLIDE=.9,ROOM=1.16,LIFT=.055, /* room for captions at the bottom */
+  lerp=(a,b,f)=>a+(b-a)*f,many=n=>/^\d+ × /.test(n);
+  const list=k=>k==='apart'?line.map(i=>({i,title:'Take off '+(many(D.steps[i].name)?'':'the ')+D.steps[i].name,say:''})):D.steps.map((s,i)=>({i,title:s.title,say:s.text||''}));
+  const secs=s=>{if(kind!=='apart'&&s.i===0)return 1.2;const w=kind==='apart'?D.steps[s.i].way:entry(D.steps[s.i]);return LEAD+1.1+.55*Math.max(0,w.length-1)};
+  const set=(n,u)=>{if(kind==='apart'){apart=Math.max(0,Math.min(1,(n+u)/Math.max(1,S.length)))}else if(n<0||n>=S.length){cur=N-1;t=1}else{cur=S[n].i;t=n===0?1:u}};
+  const view=n=>{set(n,n<0||n>=S.length?1:0);const st=kind==='build'&&n>=0&&n<S.length?D.steps[cur]:null;pitch=st&&st.into!=null&&st.axis===2?.5:-.48;const g=wanted(W/H);return{t:g.t,h:g.h*ROOM,p:pitch}};
+  return{version:1,app:'SolidCraft',title:D.title,intro:D.intro||'',kind:D.video||'build',kinds:line.length?['build','apart']:['build'],
+    /** The steps of one kind of video: {title, say, seconds its movement takes}. */
+    steps(k){kind=k;return list(k).map(s=>({title:s.title,say:s.say,seconds:secs(s)}))},
+    start(o){filming=true;document.documentElement.dataset.theme='light';kind=o.kind;W=o.width;H=o.height;S=list(kind);mode=kind;seq=true;playing=false;focus=null;names=false;yaw=-.72;turned=user=true;cv.width=W;cv.height=H;out=document.createElement('canvas');out.width=W;out.height=H;cams=[];for(let n=-1;n<=S.length;n++)cams[n+1]=view(n)},
+    /** The picture `time` seconds into step n; n = -1 is the opening and n = the number of steps the ending. */
+    draw(n,time){const a=cams[Math.max(0,n)],b=cams[n+1],f=n<0?1:ease(Math.min(1,time/GLIDE));tgt=a.t.map((x,i)=>lerp(x,b.t[i],f));half=lerp(a.h,b.h,f);pitch=lerp(a.p,b.p,f);
+      const end=n<0||n>=S.length;set(n,end?(kind==='apart'&&n<0?1:1):Math.max(0,Math.min(1,(time-LEAD)/(secs(S[n])-LEAD))));if(kind==='apart'&&n<0)apart=0;
+      draw(W,H);const c=out.getContext('2d'),g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,css('--bg1'));g.addColorStop(1,css('--bg2'));c.fillStyle=g;c.fillRect(0,0,W,H);c.drawImage(cv,0,-Math.round(H*LIFT));return out}}})();
 window.explodeGuide={step,setMode,setApart(x){gT=null;apart=x;slide();redraw()},labels(on){names=on;$('#names').setAttribute('aria-pressed',on);card();redraw()},state:()=>({mode,cur,t,apart,half})};
 </script>
 </body>

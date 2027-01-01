@@ -84,5 +84,14 @@ Writes the heading and instructions for the picked step. Double-clicking a step 
 Save view
 Keeps this arrangement as an exploded view for drawings. SolidCraft stores only where each part ends up, so a path with corners becomes a straight line there.
 
-Make HTML guide
+Make guide
 Writes one web page with the 3D model, every step and its full path, and a print version.
+
+Make video
+1. Press Make video, and choose whether it shows the design being built or taken apart.
+2. In Help Video Studio, press From a 3D guide and pick the file from your guides folder.
+Every step becomes a captioned stretch of video to edit there. Each step's heading is its caption, and its instructions can be spoken.
+
+Let an assistant do it
+SolidCraft's assistant can use all of this.
+Example: "Take the case apart lid first, write the instructions for each step, and make the video."

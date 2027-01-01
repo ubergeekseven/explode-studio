@@ -1,7 +1,7 @@
 {
   "id": "explode-studio",
   "name": "Explode Studio",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Works out how a design goes together, takes it apart step by step, and writes an interactive HTML assembly guide.",
   "min_host_version": "0.79.0",
   "capabilities": [
@@ -52,7 +52,8 @@
           "title": "Explode Studio",
           "properties": {},
           "x-solidcraft-dialog": false,
-          "x-solidcraft-icon": "icons/explode.svg"
+          "x-solidcraft-icon": "icons/explode.svg",
+          "description": "Takes the design apart in assembly order and opens the Explode Studio panel, with a Help tab that explains every button. Example: press it on a finished assembly to see how it goes together."
         }
       },
       {
@@ -80,7 +81,8 @@
           "x-solidcraft-icon": "icons/explode.svg",
           "x-solidcraft-submit-label": "Make guide",
           "x-solidcraft-field-order": "declared",
-          "x-solidcraft-preview": false
+          "x-solidcraft-preview": false,
+          "description": "Writes an interactive web page that shows how to build the design, step by step, with a print version."
         },
         "model_group": false
       },
@@ -97,19 +99,19 @@
               "type": "integer",
               "title": "Step",
               "minimum": 1,
-              "description": "The step's number in the table."
+              "description": "The step's number in the list, as describe gives it. An agent can name the part instead: {\"parts\": [\"Lid\"]}."
             },
             "title": {
               "type": "string",
               "title": "Heading",
               "maxLength": 160,
-              "description": "One short line. Example: Screw the motor to the rear plate. Left as it is, it follows the parts if you change the order."
+              "description": "One short line: the step's heading in the guide, and its caption in a video. Example: Screw the motor to the rear plate. Left as it is, it follows the parts if you change the order."
             },
             "text": {
               "type": "string",
               "title": "Instructions",
               "maxLength": 2000,
-              "description": "Anything to watch out for. Example: Use the 8 mm screws here. Longer ones bottom out before they clamp."
+              "description": "Anything to watch out for. In a video with a voice, this is what is said after the heading. Example: Use the 8 mm screws here. Longer ones bottom out before they clamp."
             },
             "name": {
               "type": "string",
@@ -118,13 +120,12 @@
               "description": "Only for a group: what its parts are together. Example: Roller assembly."
             }
           },
-          "required": [
-            "step"
-          ],
           "x-solidcraft-icon": "icons/explode.svg",
           "x-solidcraft-submit-label": "Save text",
           "x-solidcraft-field-order": "declared",
-          "x-solidcraft-preview": false
+          "x-solidcraft-preview": false,
+          "description": "Writes the heading and instructions a step shows in the guide.",
+          "additionalProperties": true
         },
         "model_group": false
       },
@@ -137,7 +138,8 @@
           "type": "object",
           "title": "Use Selection",
           "properties": {},
-          "additionalProperties": true
+          "additionalProperties": true,
+          "description": "Takes apart only the assembly you picked in the view or the Browser. Example: click the rotor, press Use selection, and the pump around it stays put."
         }
       },
       {
@@ -149,7 +151,8 @@
           "type": "object",
           "title": "Auto Order",
           "properties": {},
-          "additionalProperties": true
+          "additionalProperties": true,
+          "description": "Measures the design again and works out the order afresh. Your step text stays with its parts. Example: you added a bracket. Press Auto order and it gets its own step."
         }
       },
       {
@@ -161,7 +164,8 @@
           "type": "object",
           "title": "Bodies To Parts",
           "properties": {},
-          "additionalProperties": true
+          "additionalProperties": true,
+          "description": "For a component that is several loose bodies: makes each body a part, so it can move. Undo puts them back. Example: an imported STEP file that came in as one component with 12 bodies."
         }
       },
       {
@@ -173,7 +177,8 @@
           "type": "object",
           "title": "Together",
           "properties": {},
-          "additionalProperties": true
+          "additionalProperties": true,
+          "description": "Closes the design up, or opens it fully. Example: press Apart to check that nothing was left out."
         }
       },
       {
@@ -185,7 +190,8 @@
           "type": "object",
           "title": "Closer",
           "properties": {},
-          "additionalProperties": true
+          "additionalProperties": true,
+          "description": "Moves a tenth at a time. With One step at a time on, ◀ puts on the next part and ▶ takes the last one off. Example: turn on One step at a time, press Apart, then press ◀ again and again to watch it being built."
         }
       },
       {
@@ -197,7 +203,8 @@
           "type": "object",
           "title": "Further Apart",
           "properties": {},
-          "additionalProperties": true
+          "additionalProperties": true,
+          "description": "Moves a tenth at a time. With One step at a time on, ◀ puts on the next part and ▶ takes the last one off. Example: turn on One step at a time, press Apart, then press ◀ again and again to watch it being built."
         }
       },
       {
@@ -209,7 +216,8 @@
           "type": "object",
           "title": "Apart",
           "properties": {},
-          "additionalProperties": true
+          "additionalProperties": true,
+          "description": "Closes the design up, or opens it fully. Example: press Apart to check that nothing was left out."
         }
       },
       {
@@ -220,8 +228,17 @@
         "input_schema": {
           "type": "object",
           "title": "Earlier",
-          "properties": {},
-          "additionalProperties": true
+          "properties": {
+            "parts": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Which parts: step names, part names or part ids, as describe lists them. Left out: what is picked in SolidCraft."
+            }
+          },
+          "additionalProperties": true,
+          "description": "Moves the picked steps in the build order. Click a step to pick it. Example: the seal goes on before the cover. Pick the seal and press Earlier."
         }
       },
       {
@@ -232,8 +249,17 @@
         "input_schema": {
           "type": "object",
           "title": "Later",
-          "properties": {},
-          "additionalProperties": true
+          "properties": {
+            "parts": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Which parts: step names, part names or part ids, as describe lists them. Left out: what is picked in SolidCraft."
+            }
+          },
+          "additionalProperties": true,
+          "description": "Moves the picked steps in the build order. Click a step to pick it. Example: the seal goes on before the cover. Pick the seal and press Earlier."
         }
       },
       {
@@ -244,8 +270,17 @@
         "input_schema": {
           "type": "object",
           "title": "Join",
-          "properties": {},
-          "additionalProperties": true
+          "properties": {
+            "parts": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Which parts: step names, part names or part ids, as describe lists them. Left out: what is picked in SolidCraft."
+            }
+          },
+          "additionalProperties": true,
+          "description": "Makes the picked steps move as one. Example: a motor and its shaft drawn as two parts. Pick both, press Join."
         }
       },
       {
@@ -256,20 +291,17 @@
         "input_schema": {
           "type": "object",
           "title": "Split",
-          "properties": {},
-          "additionalProperties": true
-        }
-      },
-      {
-        "name": "words",
-        "title": "Words",
-        "description": "Writes the heading and instructions for the picked step. Double-clicking a step does the same. Example: \"Tighten in a cross pattern. Stop when the gasket just starts to bulge.\"",
-        "effect": "edit",
-        "input_schema": {
-          "type": "object",
-          "title": "Words",
-          "properties": {},
-          "additionalProperties": true
+          "properties": {
+            "parts": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Which parts: step names, part names or part ids, as describe lists them. Left out: what is picked in SolidCraft."
+            }
+          },
+          "additionalProperties": true,
+          "description": "Breaks the picked step back up, by kind of part first, then one by one. Example: four screws that go in at different times."
         }
       },
       {
@@ -281,19 +313,8 @@
           "type": "object",
           "title": "Save View",
           "properties": {},
-          "additionalProperties": true
-        }
-      },
-      {
-        "name": "guide",
-        "title": "Guide",
-        "description": "Writes one web page with the 3D model, every step and a print version. It opens in any browser, with no internet needed. Example: email the file, or put it on your website for people who print your parts.",
-        "effect": "edit",
-        "input_schema": {
-          "type": "object",
-          "title": "Guide",
-          "properties": {},
-          "additionalProperties": true
+          "additionalProperties": true,
+          "description": "Keeps this arrangement in the Browser's Exploded Views, for drawings and animations. Example: save it, then place it on a drawing sheet as an exploded view."
         }
       },
       {
@@ -304,8 +325,17 @@
         "input_schema": {
           "type": "object",
           "title": "Reset",
-          "properties": {},
-          "additionalProperties": true
+          "properties": {
+            "parts": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Which parts: step names, part names or part ids, as describe lists them. Left out: what is picked in SolidCraft."
+            }
+          },
+          "additionalProperties": true,
+          "description": "Picked parts go back home and forget their moves. With nothing picked, all parts do. Groups, joins and your text stay. Example: a board went the wrong way. Pick it, press Reset, and move it again."
         }
       },
       {
@@ -317,7 +347,8 @@
           "type": "object",
           "title": "Play in Browser",
           "properties": {},
-          "additionalProperties": true
+          "additionalProperties": true,
+          "description": "Plays your moves smoothly, with a timeline you can drag. Open Explode Studio player.html from the guides folder once and leave it open: each press plays your latest moves there."
         }
       },
       {
@@ -328,8 +359,17 @@
         "input_schema": {
           "type": "object",
           "title": "Explode",
-          "properties": {},
-          "additionalProperties": true
+          "properties": {
+            "parts": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Which parts: step names, part names or part ids, as describe lists them. Left out: what is picked in SolidCraft."
+            }
+          },
+          "additionalProperties": true,
+          "description": "Picked parts move clear of the rest along the chosen direction. With nothing picked, all parts do, except those you moved or grounded yourself. Example: pick the lid and press Explode. Only the lid comes off."
         }
       },
       {
@@ -340,8 +380,17 @@
         "input_schema": {
           "type": "object",
           "title": "Undo Move",
-          "properties": {},
-          "additionalProperties": true
+          "properties": {
+            "parts": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Which parts: step names, part names or part ids, as describe lists them. Left out: what is picked in SolidCraft."
+            }
+          },
+          "additionalProperties": true,
+          "description": "Takes back the last leg of the picked part's move. Example: the board went up and then too far right. Undo only the sideways part."
         }
       },
       {
@@ -352,8 +401,17 @@
         "input_schema": {
           "type": "object",
           "title": "Keep Still",
-          "properties": {},
-          "additionalProperties": true
+          "properties": {
+            "parts": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Which parts: step names, part names or part ids, as describe lists them. Left out: what is picked in SolidCraft."
+            }
+          },
+          "additionalProperties": true,
+          "description": "Grounds the picked parts: they stay put while the rest moves around them. Press again to let go. Example: the case, while its lid and boards come out."
         }
       },
       {
@@ -364,8 +422,17 @@
         "input_schema": {
           "type": "object",
           "title": "Group",
-          "properties": {},
-          "additionalProperties": true
+          "properties": {
+            "parts": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Which parts: step names, part names or part ids, as describe lists them. Left out: what is picked in SolidCraft."
+            }
+          },
+          "additionalProperties": true,
+          "description": "Makes the picked parts move as one, and gives them an exploded view of their own. Example: a roller, its bearings and its cap."
         }
       },
       {
@@ -376,8 +443,17 @@
         "input_schema": {
           "type": "object",
           "title": "Open or Leave Group",
-          "properties": {},
-          "additionalProperties": true
+          "properties": {
+            "parts": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Which parts: step names, part names or part ids, as describe lists them. Left out: what is picked in SolidCraft."
+            }
+          },
+          "additionalProperties": true,
+          "description": "Takes only the picked group apart, with its own order, direction and moves. Press again to go back to the whole design."
         }
       },
       {
@@ -388,8 +464,47 @@
         "input_schema": {
           "type": "object",
           "title": "Set",
-          "properties": {},
-          "additionalProperties": true
+          "properties": {
+            "gap": {
+              "type": "number",
+              "unit": "mm",
+              "title": "Spacing",
+              "description": "The gap Explode leaves between parts."
+            },
+            "axis": {
+              "type": "string",
+              "enum": [
+                "X",
+                "Y",
+                "Z",
+                "-X",
+                "-Y",
+                "-Z"
+              ],
+              "title": "Direction",
+              "description": "Which way Explode sends parts."
+            },
+            "by": {
+              "type": "number",
+              "unit": "mm",
+              "title": "Move by",
+              "description": "How far an arrow moves a part."
+            },
+            "one": {
+              "type": "boolean",
+              "title": "One at a time",
+              "description": "Play one step at a time, or all together."
+            },
+            "pos": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "title": "Apart %",
+              "description": "How far apart it is shown now."
+            }
+          },
+          "additionalProperties": true,
+          "description": "Changes one of the panel's settings: pos, one, gap, axis, by or hand. Example: {\"gap\": 20} for 20 mm between parts."
         }
       },
       {
@@ -400,8 +515,24 @@
         "input_schema": {
           "type": "object",
           "title": "Move −X",
-          "properties": {},
-          "additionalProperties": true
+          "properties": {
+            "parts": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Which parts: step names, part names or part ids, as describe lists them. Left out: what is picked in SolidCraft."
+            },
+            "by": {
+              "type": "number",
+              "title": "Distance",
+              "minimum": 0.1,
+              "unit": "mm",
+              "description": "How far, just for this move. Left out: the panel's Move by."
+            }
+          },
+          "additionalProperties": true,
+          "description": "Moves the picked parts along −X. Presses in different directions are kept as separate legs, in order. Example: +Z twice, then +X: up and out, then across."
         }
       },
       {
@@ -412,8 +543,24 @@
         "input_schema": {
           "type": "object",
           "title": "Move +X",
-          "properties": {},
-          "additionalProperties": true
+          "properties": {
+            "parts": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Which parts: step names, part names or part ids, as describe lists them. Left out: what is picked in SolidCraft."
+            },
+            "by": {
+              "type": "number",
+              "title": "Distance",
+              "minimum": 0.1,
+              "unit": "mm",
+              "description": "How far, just for this move. Left out: the panel's Move by."
+            }
+          },
+          "additionalProperties": true,
+          "description": "Moves the picked parts along +X. Presses in different directions are kept as separate legs, in order. Example: +Z twice, then +X: up and out, then across."
         }
       },
       {
@@ -424,8 +571,24 @@
         "input_schema": {
           "type": "object",
           "title": "Move −Y",
-          "properties": {},
-          "additionalProperties": true
+          "properties": {
+            "parts": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Which parts: step names, part names or part ids, as describe lists them. Left out: what is picked in SolidCraft."
+            },
+            "by": {
+              "type": "number",
+              "title": "Distance",
+              "minimum": 0.1,
+              "unit": "mm",
+              "description": "How far, just for this move. Left out: the panel's Move by."
+            }
+          },
+          "additionalProperties": true,
+          "description": "Moves the picked parts along −Y. Presses in different directions are kept as separate legs, in order. Example: +Z twice, then +X: up and out, then across."
         }
       },
       {
@@ -436,8 +599,24 @@
         "input_schema": {
           "type": "object",
           "title": "Move +Y",
-          "properties": {},
-          "additionalProperties": true
+          "properties": {
+            "parts": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Which parts: step names, part names or part ids, as describe lists them. Left out: what is picked in SolidCraft."
+            },
+            "by": {
+              "type": "number",
+              "title": "Distance",
+              "minimum": 0.1,
+              "unit": "mm",
+              "description": "How far, just for this move. Left out: the panel's Move by."
+            }
+          },
+          "additionalProperties": true,
+          "description": "Moves the picked parts along +Y. Presses in different directions are kept as separate legs, in order. Example: +Z twice, then +X: up and out, then across."
         }
       },
       {
@@ -448,8 +627,24 @@
         "input_schema": {
           "type": "object",
           "title": "Move −Z",
-          "properties": {},
-          "additionalProperties": true
+          "properties": {
+            "parts": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Which parts: step names, part names or part ids, as describe lists them. Left out: what is picked in SolidCraft."
+            },
+            "by": {
+              "type": "number",
+              "title": "Distance",
+              "minimum": 0.1,
+              "unit": "mm",
+              "description": "How far, just for this move. Left out: the panel's Move by."
+            }
+          },
+          "additionalProperties": true,
+          "description": "Moves the picked parts along −Z. Presses in different directions are kept as separate legs, in order. Example: +Z twice, then +X: up and out, then across."
         }
       },
       {
@@ -460,8 +655,24 @@
         "input_schema": {
           "type": "object",
           "title": "Move +Z",
-          "properties": {},
-          "additionalProperties": true
+          "properties": {
+            "parts": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Which parts: step names, part names or part ids, as describe lists them. Left out: what is picked in SolidCraft."
+            },
+            "by": {
+              "type": "number",
+              "title": "Distance",
+              "minimum": 0.1,
+              "unit": "mm",
+              "description": "How far, just for this move. Left out: the panel's Move by."
+            }
+          },
+          "additionalProperties": true,
+          "description": "Moves the picked parts along +Z. Presses in different directions are kept as separate legs, in order. Example: +Z twice, then +X: up and out, then across."
         }
       },
       {
@@ -474,7 +685,61 @@
           "type": "object",
           "title": "Pick Step",
           "properties": {},
-          "additionalProperties": true
+          "additionalProperties": true,
+          "description": "Highlights a step's parts in the model."
+        }
+      },
+      {
+        "name": "video",
+        "title": "Make Video",
+        "description": "Writes a page that Help Video Studio turns into a video: each step is filmed with its caption, ready to edit, narrate and render.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Make Video",
+          "properties": {
+            "title": {
+              "type": "string",
+              "title": "Title",
+              "maxLength": 120,
+              "description": "The video's title, and the name of its file."
+            },
+            "intro": {
+              "type": "string",
+              "title": "Introduction",
+              "maxLength": 2000,
+              "description": "Said or shown at the start. Example: You need a 2.5 mm hex key and a soldering iron for the inserts."
+            },
+            "shows": {
+              "type": "string",
+              "title": "Show it being",
+              "enum": [
+                "built",
+                "taken apart"
+              ],
+              "default": "built",
+              "description": "built: put together, step by step. taken apart: in the order parts come off. You can change it in Help Video Studio too."
+            }
+          },
+          "x-solidcraft-icon": "icons/explode.svg",
+          "x-solidcraft-submit-label": "Make guide",
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-preview": false,
+          "description": "Writes a page that Help Video Studio turns into a video: each step is filmed with its caption, ready to edit, narrate and render."
+        },
+        "model_group": false
+      },
+      {
+        "name": "describe",
+        "title": "Describe Steps",
+        "description": "Lists the steps with their parts, paths, headings and instructions, and how to work with them. Changes nothing. Example: an agent calls this first.",
+        "effect": "read",
+        "host_ui": false,
+        "input_schema": {
+          "type": "object",
+          "title": "Describe Steps",
+          "properties": {},
+          "description": "Lists the steps with their parts, paths, headings and instructions, and how to work with them. Changes nothing. Example: an agent calls this first."
         }
       }
     ],
@@ -498,11 +763,11 @@
                   "tabs": [
                     {
                       "label": "Steps",
-                      "child": 27
+                      "child": 28
                     },
                     {
                       "label": "Help",
-                      "child": 29
+                      "child": 30
                     }
                   ]
                 }
@@ -790,7 +1055,8 @@
                   "group": [
                     19,
                     20,
-                    21
+                    21,
+                    22
                   ]
                 }
               },
@@ -821,7 +1087,23 @@
                     {
                       "label": "Edit text",
                       "icon": null,
-                      "entry": "words"
+                      "entry": "set-words"
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "toolbar": [
+                    {
+                      "label": "Make guide",
+                      "icon": "web",
+                      "entry": "make-guide"
+                    },
+                    {
+                      "label": "Make video",
+                      "icon": "play",
+                      "entry": "video"
                     }
                   ]
                 }
@@ -833,11 +1115,6 @@
                       "label": "Save view",
                       "icon": "save",
                       "entry": "save-view"
-                    },
-                    {
-                      "label": "Make HTML guide",
-                      "icon": "web",
-                      "entry": "guide"
                     }
                   ]
                 }
@@ -943,8 +1220,8 @@
               {
                 "widget": {
                   "group": [
-                    22,
-                    28
+                    23,
+                    29
                   ]
                 }
               },
@@ -962,7 +1239,7 @@
                     ],
                     "select": "multi",
                     "on_select": "pick",
-                    "on_edit": "words"
+                    "on_edit": "set-words"
                   }
                 }
               },
@@ -971,19 +1248,19 @@
                   "tabs": [
                     {
                       "label": "Start",
-                      "child": 23
-                    },
-                    {
-                      "label": "Move",
                       "child": 24
                     },
                     {
-                      "label": "Group",
+                      "label": "Move",
                       "child": 25
                     },
                     {
-                      "label": "More",
+                      "label": "Group",
                       "child": 26
+                    },
+                    {
+                      "label": "More",
+                      "child": 27
                     }
                   ]
                 }

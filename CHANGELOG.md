@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0
+
+- Make video: writes a page that Help Video Studio films step by step, showing the design being built or taken apart.
+- Assistants can use the plugin properly: every command says what it does, and parts can be given by name.
+- New read-only command `describe`, which lists the steps, their moves and their text.
+- Edit text leaves what you don't change as it was, and can rename groups.
+- The guide page offers `window.hvsScene`, so other programs can draw any moment of any step.
+
 ## 0.4.0
 
 - Nothing moves until you say so. Before, every part had a planned move from the start.

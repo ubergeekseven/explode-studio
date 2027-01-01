@@ -67,6 +67,18 @@ To put a guide in a web page:
 | `?theme=light` or `?theme=dark` | Fixes the colors instead of following the reader's system |
 | `#step=5` | Opens at step 5 |
 
+## Videos
+
+**Make video** on the More tab writes a page that Help Video Studio films step by step. Choose whether it shows the design being built or taken apart, then press **From a 3D guide…** there and pick the file. Each step's heading becomes its caption, and its instructions are what a voice can say.
+
+Other programs can draw the guide's steps too, through `window.hvsScene` in the page.
+
+## Assistants
+
+SolidCraft's assistant, and any other that connects to SolidCraft, can do everything the buttons do. It starts with `open`, reads the steps with `describe`, and names parts as `{"parts": ["Lid"]}`. Ask it for something like "take the case apart lid first, write the instructions for each step, and make the video".
+
+## Folder
+
 SolidCraft asks which folder guides go in when you install the plugin. The plugin can write there and nowhere else, and can't read from it.
 
 ## Install
