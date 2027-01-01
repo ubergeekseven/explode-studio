@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0
+
+- Nothing moves until you say so. Before, every part had a planned move from the start.
+- Explode: moves the picked parts clear of the rest, or all of them with nothing picked. The direction can be reversed.
+- Reset: sends the picked parts home and forgets their moves, or all of them with nothing picked. It replaces Reset all, which laid everything out again.
+- The list shows what comes off first at the top, each part's path, and how far the play has got. Before, it was the other way round.
+- One list for all tabs, so picked steps stay picked.
+- Place by hand is a switch that stays on until you turn it off.
+- Play in browser: smooth play with a timeline you can drag. The HTML guide has the timeline too.
+
+
 ## 0.3.0
 
 - Move parts yourself with arrow buttons, in as many directions as you like. Each part keeps its path.

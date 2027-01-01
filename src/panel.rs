@@ -26,12 +26,15 @@ fn v3(v: &Value) -> Option<[f64; 3]> {
 #[derive(Clone, Default)]
 pub(crate) struct Rec {
     pub ids: Vec<u64>,
-    label: String,
+    pub label: String,
     /// Where the automatic layout puts it, along the state's axis.
     dist: f64,
     /// The way the user moved it, in straight legs, instead of the automatic one.
     pub way: Option<Vec<V3>>,
     still: bool,
+    /// Exploded by the plugin: it goes `dist` along the state's axis, worked out again as things change.
+    /// A step with neither this nor a way has no move: it stays home.
+    auto: bool,
     pub title: String,
     pub text: String,
     /// A group: these parts move as one, and come apart on their own in here.
@@ -49,9 +52,9 @@ pub(crate) struct State {
     pub axis: usize,
     gap: f64,
     pos: f64,
-    one: bool,
-    /// Only what the user moves moves.
-    manual: bool,
+    pub one: bool,
+    /// Explode goes the other way along the axis.
+    flip: bool,
     /// The parts made ready to be dragged. Only these are ever put back: any other move is a change to the design.
     waiting: Vec<u64>,
     /// The newest id in the design when the plugin last ran: what a drag leaves in the history is newer.
@@ -65,11 +68,15 @@ pub(crate) struct State {
     /// The guide's heading and opening words, when the user has written them.
     title: String,
     pub intro: String,
+    /// How many times the player was fed, so each press plays again.
+    plays: u64,
     big: usize,
 }
 impl State {
     fn read(d: &Value) -> Option<State> {
         d["steps"].as_array()?;
+        // Before version 3 every part went where the plugin put it, unless the user had turned that off.
+        let planned = d["version"].as_u64().unwrap_or(1) < 3 && !d["manual"].as_bool().unwrap_or(false);
         let ids = |v: &Value| v.as_array().map(|a| a.iter().filter_map(Value::as_u64).collect::<Vec<_>>());
         let text = |v: &Value| v.as_str().unwrap_or("").to_string();
         Some(State {
@@ -81,9 +88,10 @@ impl State {
             gap: d["gap"].as_f64().unwrap_or(15.0),
             pos: d["pos"].as_f64().unwrap_or(0.0),
             one: d["one"].as_bool().unwrap_or(false),
-            manual: d["manual"].as_bool().unwrap_or(false),
+            flip: d["flip"].as_bool().unwrap_or(false),
             waiting: ids(&d["waiting"]).unwrap_or_default(),
             mark: d["mark"].as_u64().unwrap_or(u64::MAX),
+            plays: d["plays"].as_u64().unwrap_or(0),
             by: d["by"].as_f64().unwrap_or(50.0),
             steps: d["steps"].as_array()?.iter().map(|s| Rec {
                 ids: ids(&s["ids"]).unwrap_or_default(),
@@ -91,6 +99,7 @@ impl State {
                 dist: s["dist"].as_f64().unwrap_or(0.0),
                 way: s["way"].as_array().map(|w| w.iter().filter_map(v3).collect()),
                 still: s["still"].as_bool().unwrap_or(false),
+                auto: s["auto"].as_bool().unwrap_or(planned && !s["way"].is_array() && s["still"] != true),
                 title: text(&s["title"]),
                 text: text(&s["text"]),
                 group: State::read(&s["group"]).map(Box::new),
@@ -102,10 +111,10 @@ impl State {
         })
     }
     fn write(&self) -> Value {
-        let steps: Vec<Value> = self.steps.iter().map(|s| json!({"ids": s.ids, "label": s.label, "dist": s.dist, "way": s.way, "still": s.still,
+        let steps: Vec<Value> = self.steps.iter().map(|s| json!({"ids": s.ids, "label": s.label, "dist": s.dist, "way": s.way, "still": s.still, "auto": s.auto,
             "title": s.title, "text": s.text, "group": s.group.as_ref().map(|g| g.write())})).collect();
-        json!({"version": 2, "scope": self.scope, "scope_name": self.scope_name, "only": self.only, "outer": self.outer.as_ref().map(|o| o.write()),
-            "axis": self.axis, "gap": self.gap, "pos": self.pos, "one": self.one, "manual": self.manual, "waiting": self.waiting, "mark": self.mark, "by": self.by, "steps": steps,
+        json!({"version": 3, "scope": self.scope, "scope_name": self.scope_name, "only": self.only, "outer": self.outer.as_ref().map(|o| o.write()),
+            "axis": self.axis, "gap": self.gap, "pos": self.pos, "one": self.one, "flip": self.flip, "waiting": self.waiting, "mark": self.mark, "plays": self.plays, "by": self.by, "steps": steps,
             "home": self.home, "big": self.big, "title": self.title, "intro": self.intro})
     }
     fn load() -> Res<Option<State>> {
@@ -116,25 +125,14 @@ impl State {
         Ok(())
     }
 
-    /// The step that stays where it is, and the automatic distances are counted from.
-    fn base(&self) -> usize {
-        let auto = |s: &Rec| s.way.is_none();
-        let first = || self.steps.iter().position(auto).unwrap_or(0);
-        self.steps.iter().position(|s| s.still).unwrap_or_else(|| if self.one || !self.steps.get(self.big).is_some_and(auto) { first() } else { self.big })
-    }
     /// The whole way step `k` goes.
     pub fn way(&self, k: usize) -> Vec<V3> {
         let s = &self.steps[k];
-        match &s.way {
-            _ if s.still => vec![],
-            Some(w) => w.clone(),
-            None if self.manual => vec![],
-            None => {
-                let mut l = [0.0; 3];
-                l[self.axis] = s.dist - self.steps[self.base()].dist;
-                if l[self.axis].abs() < 1e-6 { vec![] } else { vec![l] }
-            }
-        }
+        if let (Some(w), false) = (&s.way, s.still) { return w.clone() }
+        if !s.auto || s.still || s.dist.abs() < 1e-6 { return vec![] }
+        let mut l = [0.0; 3];
+        l[self.axis] = s.dist;
+        vec![l]
     }
     /// How far each step has gone, as legs, at `pos` percent.
     fn at(&self, pos: f64) -> Vec<Vec<V3>> {
@@ -152,12 +150,12 @@ impl State {
         let after = (k + 1..self.steps.len()).filter(|&j| !self.way(j).is_empty()).count() as f64;
         self.pos = if self.one { ((after + 1.0) * self.notch()).min(100.0) } else { 100.0 };
     }
-    /// With the automatic layout off, parts come out in the order they were first moved: a part's first
-    /// move puts its step just before those moved already. Gives the step's new place.
+    /// Parts come out in the order the user first moved them: a part's first move puts its step just
+    /// before those that move already. Gives the step's new place.
     fn take_turn(&mut self, k: usize) -> usize {
-        if !self.manual || self.steps[k].way.is_some() { return k }
+        if self.steps[k].way.is_some() || self.steps[k].auto { return k }
         let s = self.steps.remove(k);
-        let to = self.steps.iter().position(|s| s.way.is_some()).unwrap_or(self.steps.len());
+        let to = self.steps.iter().position(|s| s.way.is_some() || s.auto).unwrap_or(self.steps.len());
         self.steps.insert(to, s);
         to
     }
@@ -376,10 +374,11 @@ fn stack(st: &mut State, parts: &[Part]) {
         rec.label = match &rec.group { Some(g) => g.scope_name.clone(), None => order::label(parts, s) };
     }
     st.big = order::largest(parts, &steps);
-    // What the user moved is out of the way of the rest.
-    let auto: Vec<usize> = (0..steps.len()).filter(|&k| st.steps[k].way.is_none()).collect();
-    let mine: Vec<Step> = auto.iter().map(|&k| Step { parts: steps[k].parts.clone() }).collect();
-    for (k, d) in auto.iter().zip(order::distances(parts, &mine, st.axis, st.gap)) { st.steps[*k].dist = d }
+    // What the user moved is out of the way of the rest. With everything on the move, the largest stays.
+    let auto: Vec<bool> = st.steps.iter().map(|s| s.auto && s.way.is_none() && !s.still).collect();
+    let mut home: Vec<bool> = st.steps.iter().zip(&auto).map(|(s, a)| !a && (s.way.is_none() || s.still)).collect();
+    if !home.contains(&true) && auto.get(st.big) == Some(&true) { home[st.big] = true }
+    for (s, d) in st.steps.iter_mut().zip(order::lay_out(parts, &steps, &auto, &home, st.axis, st.gap, st.flip)) { s.dist = d }
 }
 
 /// Where the design has the state's parts now, for those not yet known.
@@ -457,7 +456,7 @@ fn take_hand_moves(st: &mut State) -> Res<usize> {
         let mut way = from;
         for leg in order::way(&parts, &moved, start, by, walls) { order::add_leg(&mut way, leg) }
         let at = st.take_turn(at);
-        (st.steps[at].way, st.steps[at].still) = (Some(way), false);
+        (st.steps[at].way, st.steps[at].still, st.steps[at].auto) = (Some(way), false, false);
         last = Some(st.steps[at].ids[0]);
     }
     stack(st, &parts);
@@ -511,21 +510,21 @@ fn analyse(scope: u64, old: Option<State>, fresh: bool) -> Res<State> {
         _ if scope == 0 => "Whole design".to_string(),
         _ => c.and_then(|c| c["name"].as_str()).unwrap_or("Component").to_string(),
     };
-    let mut st = State { scope, scope_name: name.clone(), only, gap: 15.0, by: 50.0, pos: 100.0, outer: same.and_then(|o| o.outer.clone()),
+    let mut st = State { scope, scope_name: name.clone(), only, gap: 15.0, by: 50.0, pos: 100.0, one: true, outer: same.and_then(|o| o.outer.clone()),
         title: same.map(|o| o.title.clone()).unwrap_or_default(), intro: same.map(|o| o.intro.clone()).unwrap_or_default(),
-        home: same.map(|o| o.home.clone()).unwrap_or_default(), ..State::default() };
+        home: same.map(|o| o.home.clone()).unwrap_or_default(), plays: old.as_ref().map_or(0, |o| o.plays), ..State::default() };
     let parts = measure(&d, &st)?;
     if parts.len() < 2 {
         let n = c.map_or(0, bodies);
         return fail(if n > 1 {
-            format!("{name} is one part made of {n} bodies. An exploded view moves parts, so press Bodies to parts on the Setup tab first (Undo puts them back).")
+            format!("{name} is one part made of {n} bodies. An exploded view moves parts, so press Bodies to parts on the More tab first (Undo puts them back).")
         } else {
             format!("{name} has nothing to take apart: pick an assembly with two or more parts.")
         });
     }
     st.axis = order::best_axis(&parts);
     if let Some(o) = old.as_ref().filter(|_| !fresh) {
-        (st.gap, st.by, st.one, st.manual) = (o.gap, o.by, o.one, o.manual && same.is_some());
+        (st.gap, st.by, st.one, st.flip) = (o.gap, o.by, o.one, o.flip && same.is_some());
         if same.is_some() { st.axis = o.axis }
     }
     settle(&mut st, &d);
@@ -542,7 +541,7 @@ fn analyse(scope: u64, old: Option<State>, fresh: bool) -> Res<State> {
         let set = |ids: &[u64]| { let mut i = ids.to_vec(); i.sort_unstable(); i };
         if let Some(o) = same.and_then(|o| o.steps.iter().find(|o| set(&o.ids) == set(&s.ids))) {
             (s.title, s.text) = (o.title.clone(), o.text.clone());
-            if !fresh { (s.way, s.still) = (o.way.clone(), o.still) }
+            if !fresh { (s.way, s.still, s.auto) = (o.way.clone(), o.still, o.auto) }
         }
     }
     stack(&mut st, &parts);
@@ -559,30 +558,47 @@ fn restack(st: &mut State) -> Res<()> {
 
 /// Characters in a line of the Help tab.
 const HELP_WIDTH: usize = 32;
-fn fill(st: &State) -> Res<()> {
+fn fill(st: &State) -> Res<()> { fill_with(st, &[]) }
+fn fill_with(st: &State, say: &[&str]) -> Res<()> {
     let mut d = vec![
-        Datum { path: "/ctl/axis".into(), value: Cell::Text(["X", "Y", "Z"][st.axis].into()) },
+        Datum { path: "/ctl/axis".into(), value: Cell::Text(format!("{}{}", if st.flip { "-" } else { "" }, ["X", "Y", "Z"][st.axis])) },
         Datum { path: "/ctl/gap".into(), value: Cell::Number(st.gap) },
         Datum { path: "/ctl/pos".into(), value: Cell::Number(st.pos.round()) },
         Datum { path: "/ctl/one".into(), value: Cell::Flag(st.one) },
     ];
     d.push(Datum { path: "/ctl/by".into(), value: Cell::Number(st.by) });
-    d.push(Datum { path: "/ctl/auto".into(), value: Cell::Flag(!st.manual) });
-    let notes: &[&str] = if !st.waiting.is_empty() { &["Ready to drag. Now:", "> Press Move/Copy (Model tab).", "> Drag the arrows, press Done.", "> Press Place by hand again."] } else { &[] };
+    d.push(Datum { path: "/ctl/hand".into(), value: Cell::Flag(!st.waiting.is_empty()) });
+    let moving: Vec<bool> = (0..st.steps.len()).map(|k| !st.way(k).is_empty()).collect();
+    let notes: &[&str] = if !st.waiting.is_empty() {
+        &["DRAG IT NOW", "> Press Move/Copy (Model tab).", "> Drag the arrows, press Done.", "> Turn Place by hand off."]
+    } else if !say.is_empty() {
+        say
+    } else if !moving.contains(&true) {
+        &["Nothing moves yet.", "> Pick parts below or in the model.", "> Then press Explode, or use Move."]
+    } else { &[] };
     for (k, t) in notes.iter().enumerate() {
         d.push(Datum { path: format!("/steps/{k}/id"), value: Cell::Text(format!("x{k}")) });
         d.push(Datum { path: format!("/steps/{k}/part"), value: Cell::Text(t.to_string()) });
     }
-    for (k, s) in st.steps.iter().enumerate() {
-        let at = k + notes.len();
-        let way = s.way.iter().flatten().flat_map(|l| (0..3).filter(|&i| l[i].abs() > 1e-6).map(|i| format!("{}{:+}", ["X", "Y", "Z"][i], l[i].round())).collect::<Vec<_>>()).collect::<Vec<_>>().join(" ");
-        let mark = if s.still { "[still] ".into() } else if way.is_empty() { String::new() } else { format!("[{way}] ") };
-        let own = if s.title.is_empty() && s.text.is_empty() { "" } else { "* " };
-        let group = if s.group.is_some() { format!("Group: {} ({} parts)", s.label, s.ids.len()) } else { s.label.clone() };
+    // The list is the timeline: what comes off first is at the top, and a mark shows how far it has got.
+    let turns = order::turns(&moving, st.pos / 100.0, st.one);
+    let next = (0..st.steps.len()).rev().find(|&k| moving[k] && turns[k] < 1.0 - 1e-6);
+    let n = st.steps.len();
+    for (row, k) in (0..n).rev().enumerate() {
+        let (s, at) = (&st.steps[k], row + notes.len());
+        let way = st.way(k).iter().flat_map(|l| (0..3).filter(|&i| l[i].abs() > 1e-6).map(|i| format!("{}{:+}", ["X", "Y", "Z"][i], l[i].round())).collect::<Vec<_>>()).collect::<Vec<_>>().join(", ");
+        let mark = if !moving[k] { "     " } else if turns[k] >= 1.0 - 1e-6 { "● " } else if Some(k) == next || !st.one { "▶ " } else { "○ " };
+        let own = if s.title.is_empty() && s.text.is_empty() { "" } else { "*" };
+        let what = if s.group.is_some() { format!("Group: {}", s.label) } else { s.label.clone() };
+        let end = if s.still { "  (still)".into() } else if way.is_empty() { String::new() } else { format!("  {way}") };
+        // The path matters more than the end of a long name.
+        let room = 32usize.saturating_sub(end.chars().count() + own.len() + 3).max(10);
+        let what = if !end.is_empty() && what.chars().count() > room { format!("{}…", what.chars().take(room - 1).collect::<String>().trim_end()) } else { what };
         // Named after a part, not a place in the list, so a picked row stays with its step.
         d.push(Datum { path: format!("/steps/{at}/id"), value: Cell::Text(format!("p{}", s.ids.first().copied().unwrap_or(0))) });
-        d.push(Datum { path: format!("/steps/{at}/part"), value: Cell::Text(format!("{own}{}. {mark}{group}", k + 1)) });
+        d.push(Datum { path: format!("/steps/{at}/part"), value: Cell::Text(format!("{mark}{}. {own}{what}{end}", row + 1)) });
     }
+    d.push(Datum { path: "/play".into(), value: Cell::Number(if moving.contains(&true) { st.pos / 100.0 } else { 0.0 }) });
     d.extend(help());
     ui::clear_data(PANEL)?;
     ui::set_data(PANEL, &d)?;
@@ -633,6 +649,13 @@ pub(crate) fn plain_titles(st: &State, parts: &[Part]) -> Vec<String> {
 pub(crate) fn steps_of(st: &State, parts: &[Part]) -> Vec<Step> {
     st.steps.iter().map(|s| Step { parts: s.ids.iter().filter_map(|id| parts.iter().position(|p| p.id == *id)).collect() }).collect()
 }
+/// A step's plain title, with the view left as it was.
+fn titles_shown(st: &mut State, k: usize) -> Res<String> {
+    let t = titles(st)?.swap_remove(k);
+    show_at(st)?;
+    st.save()?;
+    Ok(t)
+}
 /// What to call the guide until the user says: the component's name, or the design's.
 fn file_title(st: &State) -> Res<String> {
     if st.scope != 0 {
@@ -663,12 +686,21 @@ fn light(st: &State, ids: &[u64]) -> Res<()> {
     run("select.set", json!({"items": items}))?;
     Ok(())
 }
-/// The steps a button is for: those highlighted in the model, else those picked in the table.
+/// The steps picked: those highlighted in the model, else those in the list.
+fn any_picked(st: &State, p: &Value) -> Res<Vec<usize>> {
+    if let Some(a) = p["ids"].as_array() {
+        let ids: Vec<u64> = a.iter().filter_map(Value::as_u64).collect();
+        return Ok((0..st.steps.len()).filter(|&k| st.steps[k].ids.iter().any(|i| ids.contains(i))).collect());
+    }
+    let ids = highlighted(st)?;
+    if !ids.is_empty() { return Ok((0..st.steps.len()).filter(|&k| st.steps[k].ids.iter().any(|i| ids.contains(i))).collect()) }
+    // A row that is gone, its step joined to another, is not picked any more.
+    let rows: Vec<u64> = p["row"].as_str().unwrap_or("").split(',').filter_map(|s| s.trim().strip_prefix('p')?.parse().ok()).collect();
+    Ok((0..st.steps.len()).filter(|&k| st.steps[k].ids.first().is_some_and(|i| rows.contains(i))).collect())
+}
 fn picked(st: &State, p: &Value) -> Res<Vec<usize>> {
-    let mut ids = if p["ids"].is_array() { p["ids"].as_array().unwrap().iter().filter_map(Value::as_u64).collect() } else { highlighted(st)? };
-    if ids.is_empty() { ids = p["row"].as_str().unwrap_or("").split(',').filter_map(|s| s.trim().strip_prefix('p')?.parse().ok()).collect() }
-    let r: Vec<usize> = (0..st.steps.len()).filter(|&k| st.steps[k].ids.iter().any(|i| ids.contains(i))).collect();
-    if r.is_empty() { fail("Click a part in the model first, or a step in the table.") } else { Ok(r) }
+    let r = any_picked(st, p)?;
+    if r.is_empty() { fail("Pick a part first, in the model or in the list.") } else { Ok(r) }
 }
 fn need(st: Option<State>) -> Res<State> {
     match st {
@@ -693,7 +725,7 @@ impl exports::craft::plugin::entry::Guest for Plugin {
                 o.home.clear();
             }
         }
-        let placed: Vec<u64> = old.as_ref().filter(|_| took && entry == "use-position").map(|o| o.waiting.clone()).unwrap_or_default();
+        let placed: Vec<u64> = old.as_ref().filter(|_| took).map(|o| o.waiting.clone()).unwrap_or_default();
         if let Some(o) = &mut old && entry != "pick" { o.waiting.clear() }
         let mut restacked = false;
         let fresh = |scope: u64, old: Option<State>| analyse(scope, old, true);
@@ -702,14 +734,13 @@ impl exports::craft::plugin::entry::Guest for Plugin {
                 let d = Design::read()?;
                 let n = d.comp(0).map_or(0, bodies);
                 if d.children(0).len() < 2 && n > 1 {
-                    say(&[format!("This design is {n} loose bodies."), "Only parts can move, so first:".into(), "1. Open the Setup tab here.".into(), "2. Press Bodies to parts.".into(), "Undo puts the bodies back.".into()])?;
+                    say(&[format!("This design is {n} loose bodies."), "Only parts can move, so first:".into(), "1. Open the More tab above.".into(), "2. Press Bodies to parts.".into(), "Undo puts the bodies back.".into()])?;
                     return Ok(json!({"loose_bodies": n}).to_string());
                 }
                 need(None)?
             }
             "use-selection" => { let d = Design::read()?; analyse(scope_of_selection(&d)?, old.map(State::close), false)? }
             "auto-order" => { let scope = old.as_ref().map_or(0, |o| o.scope); analyse(scope, old, false)? }
-            "reset" => { let scope = old.as_ref().map_or(0, |o| o.scope); fresh(scope, old)? }
             "bodies-to-parts" => {
                 clear_live()?;
                 let d = Design::read()?;
@@ -723,18 +754,24 @@ impl exports::craft::plugin::entry::Guest for Plugin {
             _ => need(old)?,
         };
         match entry.as_str() {
-            "open" | "use-selection" | "auto-order" | "reset" | "bodies-to-parts" => {}
-            // Pressed twice: to get a part ready, and once it has been dragged.
-            "use-position" => {
-                if !took {
-                    let ids: Vec<u64> = picked(&st, &p)?.iter().flat_map(|&k| st.steps[k].ids.clone()).collect();
-                    st.waiting = ids.clone();
-                    show_at(&mut st)?;
-                    light(&st, &ids)?;
-                    st.save()?;
-                    fill(&st)?;
-                    return Ok(json!({"ready": ids}).to_string());
+            "open" | "use-selection" | "auto-order" | "bodies-to-parts" => {}
+            // What is picked, or everything: gone are its moves, and it is home again.
+            "reset" => {
+                let r = any_picked(&st, &p)?;
+                for (k, s) in st.steps.iter_mut().enumerate() {
+                    if r.is_empty() || r.contains(&k) { (s.way, s.auto, s.still) = (None, false, false) }
                 }
+                restacked = true;
+                if st.pos > 0.0 { st.pos = 100.0 }
+            }
+            // What is picked, or everything the user hasn't moved or grounded, goes where the plugin works out.
+            "explode" => {
+                let r = any_picked(&st, &p)?;
+                for (k, s) in st.steps.iter_mut().enumerate() {
+                    if r.contains(&k) || (r.is_empty() && s.way.is_none() && !s.still) { (s.way, s.auto, s.still) = (None, true, false) }
+                }
+                restack(&mut st)?;
+                match r.first() { Some(&k) => st.reveal(k), None => st.pos = 100.0 }
             }
             // A row was clicked: the same parts light up in the model, or go out again.
             "pick" => {
@@ -757,7 +794,7 @@ impl exports::craft::plugin::entry::Guest for Plugin {
                     let mut way = st.way(k);
                     order::add_leg(&mut way, leg);
                     let k = st.take_turn(k);
-                    (st.steps[k].way, st.steps[k].still) = (Some(way), false);
+                    (st.steps[k].way, st.steps[k].still, st.steps[k].auto) = (Some(way), false, false);
                     low = low.min(k);
                 }
                 st.reveal(low);
@@ -765,6 +802,7 @@ impl exports::craft::plugin::entry::Guest for Plugin {
             }
             "undo-move" => {
                 for k in picked(&st, &p)? {
+                    st.steps[k].auto = false;
                     if let Some(w) = &mut st.steps[k].way { w.pop(); if w.is_empty() { st.steps[k].way = None } }
                 }
                 restacked = true;
@@ -772,7 +810,7 @@ impl exports::craft::plugin::entry::Guest for Plugin {
             "still" => {
                 let r = picked(&st, &p)?;
                 let on = !r.iter().all(|&k| st.steps[k].still);
-                for k in r { (st.steps[k].still, st.steps[k].way) = (on, None) }
+                for k in r { (st.steps[k].still, st.steps[k].way, st.steps[k].auto) = (on, None, false) }
                 restacked = true;
             }
             "group" => {
@@ -784,27 +822,22 @@ impl exports::craft::plugin::entry::Guest for Plugin {
                 let n = st.steps.iter().filter(|s| s.group.is_some()).count() + 1;
                 let parts = measure(&Design::read()?, &st)?;
                 let mut inner = State { scope: st.scope, scope_name: format!("Group {n}"), only: Some(ids.clone()), axis: st.axis, gap: st.gap, by: st.by, pos: 100.0, one: st.one,
-                    steps: r.iter().map(|&k| Rec { way: None, still: false, ..st.steps[k].clone() }).collect(), ..State::default() };
+                    steps: r.iter().map(|&k| Rec { way: None, still: false, auto: false, ..st.steps[k].clone() }).collect(), ..State::default() };
                 let own: Vec<Part> = parts.into_iter().filter(|q| ids.contains(&q.id)).collect();
                 stack(&mut inner, &own);
                 // It goes where the last of its steps was: everything it sits on is there by then.
                 let at = r[r.len() - 1] + 1 - r.len();
-                let way = if r.iter().all(|&k| st.steps[k].way.is_some()) { st.steps[r[0]].way.clone() } else { None };
+                let way = r.iter().find_map(|&k| st.steps[k].way.clone());
+                let auto = way.is_none() && r.iter().any(|&k| st.steps[k].auto);
                 for &k in r.iter().rev() { st.steps.remove(k); }
-                st.steps.insert(at, Rec { ids, way, group: Some(Box::new(inner)), ..Rec::default() });
+                st.steps.insert(at, Rec { ids, way, auto, group: Some(Box::new(inner)), ..Rec::default() });
                 restack(&mut st)?;
                 show_at(&mut st)?;
                 st.save()?;
                 fill(&st)?;
                 // A script has no dialogs; its group keeps the plain name until it gives one.
-                if !p["ids"].is_array() { craft::plugin::forms::open("name-group", &json!({"step": at + 1, "name": format!("Group {n}")}).to_string())? }
-                return Ok(json!({"group": n, "step": at + 1}).to_string());
-            }
-            "name-group" => {
-                let k = (p["step"].as_u64().unwrap_or(0) as usize).wrapping_sub(1);
-                let name = p["name"].as_str().unwrap_or("").trim();
-                match st.steps.get_mut(k).and_then(|s| s.group.as_mut()) { Some(g) if !name.is_empty() => g.scope_name = name.into(), Some(_) => {} None => return fail("That step is not a group.") }
-                restacked = true;
+                if !p["ids"].is_array() { craft::plugin::forms::open("set-words", &json!({"step": st.steps.len() - at, "title": titles_shown(&mut st, at)?, "text": "", "name": format!("Group {n}")}).to_string())? }
+                return Ok(json!({"group": n, "step": st.steps.len() - at}).to_string());
             }
             "open-group" => {
                 if st.outer.is_some() {
@@ -830,28 +863,44 @@ impl exports::craft::plugin::entry::Guest for Plugin {
             // Every setting in the panel's forms. The panel says which by its path; a script names it.
             "set" => {
                 let from = p["path"].as_str().and_then(|q| q.strip_prefix("/ctl/")).map(String::from);
-                let named = || ["pos", "one", "gap", "axis", "by", "auto"].iter().find(|k| !p[**k].is_null()).map(|k| k.to_string());
-                let Some(key) = from.or_else(named) else { return fail("Say what to set: pos, one, gap, axis, by or auto.") };
+                let named = || ["pos", "one", "gap", "axis", "by", "hand"].iter().find(|k| !p[**k].is_null()).map(|k| k.to_string());
+                let Some(key) = from.or_else(named) else { return fail("Say what to set: pos, one, gap, axis, by or hand.") };
                 let v = value(&p, &key).unwrap_or(Value::Null);
                 match key.as_str() {
                     "pos" => st.pos = v.as_f64().unwrap_or(st.pos).clamp(0.0, 100.0),
                     "one" => st.one = v.as_bool().unwrap_or(!st.one),
                     "gap" => { st.gap = v.as_f64().unwrap_or(st.gap).clamp(0.0, 1000.0); restacked = true }
                     "by" => st.by = v.as_f64().unwrap_or(st.by).abs().clamp(0.1, 10000.0),
-                    "auto" => { st.manual = !v.as_bool().unwrap_or(st.manual); st.pos = 100.0; restacked = true }
+                    // On: gets the picked part ready to be dragged. Off: done above, before anything else.
+                    "hand" => if v.as_bool() == Some(true) {
+                        let ids: Vec<u64> = any_picked(&st, &p)?.iter().flat_map(|&k| st.steps[k].ids.clone()).collect();
+                        if ids.is_empty() { return fail("Pick the part to drag first, in the model or in the list. Then turn Place by hand on.") }
+                        st.waiting = ids.clone();
+                        show_at(&mut st)?;
+                        light(&st, &ids)?;
+                        st.save()?;
+                        fill(&st)?;
+                        return Ok(json!({"ready": ids}).to_string());
+                    },
                     _ => {
-                        st.axis = match v.as_str() { Some("X") => 0, Some("Y") => 1, _ => 2 };
-                        let pos = st.pos;
-                        st = analyse(st.scope, Some(st), false)?;
-                        st.pos = pos;
+                        let t = v.as_str().unwrap_or("Z");
+                        let axis = if t.ends_with('X') { 0 } else if t.ends_with('Y') { 1 } else { 2 };
+                        st.flip = t.starts_with('-');
+                        // The build order depends on the axis, until the user has moved parts in an order of their own.
+                        if axis != st.axis && st.steps.iter().all(|s| s.way.is_none()) {
+                            st.axis = axis;
+                            st = analyse(st.scope, Some(st), false)?;
+                        }
+                        (st.axis, restacked, st.pos) = (axis, true, 100.0);
                     }
                 }
             }
             "earlier" | "later" => {
                 let mut r = picked(&st, &p)?;
-                if entry == "later" { r.reverse() }
+                if entry == "earlier" { r.reverse() }
                 for k in r {
-                    let to = if entry == "earlier" { k.checked_sub(1) } else { Some(k + 1).filter(|t| *t < st.steps.len()) };
+                    // The list shows what comes off first at the top, which is what is put on last.
+                    let to = if entry == "later" { k.checked_sub(1) } else { Some(k + 1).filter(|t| *t < st.steps.len()) };
                     if let Some(t) = to { st.steps.swap(k, t) }
                 }
                 restacked = true;
@@ -867,8 +916,9 @@ impl exports::craft::plugin::entry::Guest for Plugin {
                 let k = picked(&st, &p)?[0];
 if let Some(g) = st.steps[k].group.take() {
                     // A group's steps come apart where it stood, going its way when it had one.
-                    let way = st.steps.remove(k).way;
-                    st.steps.splice(k..k, g.steps.into_iter().map(|s| Rec { way: s.way.or_else(|| way.clone()), ..s }));
+                    let was = st.steps.remove(k);
+                    let (way, auto) = (was.way, was.auto);
+                    st.steps.splice(k..k, g.steps.into_iter().map(|s| Rec { way: way.clone(), auto, still: false, ..s }));
                     restack(&mut st)?;
                     show_at(&mut st)?;
                     st.save()?;
@@ -876,14 +926,14 @@ if let Some(g) = st.steps[k].group.take() {
                     return Ok("{}".into());
                 }
                 let parts = measure(&Design::read()?, &st)?;
-                let way = st.steps[k].way.clone();
+                let (way, auto) = (st.steps[k].way.clone(), st.steps[k].auto);
                 let mut by: Vec<(u64, Vec<u64>)> = Vec::new();
                 for id in std::mem::take(&mut st.steps[k].ids) {
                     let c = parts.iter().find(|q| q.id == id).map_or(0, |q| q.comp);
                     match by.iter_mut().find(|b| b.0 == c) { Some(b) => b.1.push(id), None => by.push((c, vec![id])) }
                 }
                 if by.len() < 2 { by = by.into_iter().flat_map(|(c, v)| v.into_iter().map(move |i| (c, vec![i]))).collect() }
-                st.steps.splice(k..=k, by.into_iter().map(|b| Rec { ids: b.1, way: way.clone(), ..Rec::default() }));
+                st.steps.splice(k..=k, by.into_iter().map(|b| Rec { ids: b.1, way: way.clone(), auto, ..Rec::default() }));
                 restacked = true;
             }
             "save-view" => {
@@ -907,13 +957,14 @@ if let Some(g) = st.steps[k].group.take() {
                     st.save()?;
                     auto
                 } else { own };
-                craft::plugin::forms::open("set-words", &json!({"step": k + 1, "title": title, "text": text}).to_string())?;
+                craft::plugin::forms::open("set-words", &json!({"step": st.steps.len() - k, "title": title, "text": text, "name": st.steps[k].group.as_ref().map_or("", |g| g.scope_name.as_str())}).to_string())?;
                 return Ok("{}".into());
             }
             "set-words" => {
                 let k = p["step"].as_u64().unwrap_or(0) as usize;
-                let Some(at) = k.checked_sub(1).filter(|k| *k < st.steps.len()) else { return fail(format!("There is no step {k}.")) };
+                let Some(at) = st.steps.len().checked_sub(k).filter(|at| *at < st.steps.len()) else { return fail(format!("There is no step {k}.")) };
                 let auto = titles(&st)?.swap_remove(at);
+                if let (Some(g), Some(n)) = (&mut st.steps[at].group, p["name"].as_str().map(str::trim).filter(|n| !n.is_empty())) { g.scope_name = n.into(); restacked = true }
                 let t = p["title"].as_str().unwrap_or("").trim();
                 st.steps[at].title = if t == auto { String::new() } else { t.into() };
                 st.steps[at].text = p["text"].as_str().unwrap_or("").trim().into();
@@ -922,6 +973,27 @@ if let Some(g) = st.steps[k].group.take() {
                 let top = st.clone().close();
                 craft::plugin::forms::open("make-guide", &json!({"title": if top.title.is_empty() { file_title(&top)? } else { top.title.clone() }, "intro": top.intro}).to_string())?;
                 return Ok("{}".into());
+            }
+            // The moves as they are, in a page that is already open beside SolidCraft, or will be.
+            "play" => {
+                let mut top = st.clone().close();
+                if !(0..top.steps.len()).any(|k| !top.way(k).is_empty()) { return fail("Nothing moves yet, so there is nothing to play. Use Explode or Move first.") }
+                clear_live()?;
+                let d = Design::read()?;
+                let parts = measure(&d, &top)?;
+                stack(&mut top, &parts);
+                // A different number each time, in any design.
+                let stamp = (st.plays + 1) * 1000 + (st.mark ^ parts.len() as u64) % 1000;
+                let heading = file_title(&top)?;
+                let (page, steps, _) = crate::guide::page(&top, &d, &parts, &heading, Some(stamp))?;
+                craft::plugin::files::write_file("guides", "Explode Studio player.html", page.as_bytes())?;
+                craft::plugin::files::write_file("guides", "Explode Studio player.js", format!("explodePlayer({stamp})").as_bytes())?;
+                let first = st.plays == 0;
+                st.plays += 1;
+                show_at(&mut st)?;
+                st.save()?;
+                fill_with(&st, if first { &["PLAYING IN YOUR BROWSER", "> First time: open the file", "   Explode Studio player.html", "   in your guides folder.", "> Leave it open. It plays again", "   each time you press this."] } else { &[] })?;
+                return Ok(json!({"file": "Explode Studio player.html", "steps": steps}).to_string());
             }
             "make-guide" => {
                 // The guide is always of the whole design, its groups included.
@@ -933,7 +1005,7 @@ if let Some(g) = st.steps[k].group.take() {
                 let d = Design::read()?;
                 let parts = measure(&d, &top)?;
                 stack(&mut top, &parts);
-                let (page, steps, missed) = crate::guide::page(&top, &d, &parts, &heading)?;
+                let (page, steps, missed) = crate::guide::page(&top, &d, &parts, &heading, None)?;
                 let name: String = heading.chars().map(|c| if c.is_alphanumeric() || " ._-".contains(c) { c } else { ' ' }).collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ");
                 let file = format!("{} guide.html", if name.is_empty() { "Assembly" } else { &name });
                 // Without an approved folder the host stops the run here and says so itself.
@@ -953,7 +1025,7 @@ if let Some(g) = st.steps[k].group.take() {
         st.save()?;
         fill(&st)?;
         let axis = ["X", "Y", "Z"][st.axis];
-        Ok(json!({"scope": st.scope_name, "axis": axis, "percent": st.pos, "in_group": st.outer.is_some(), "shown": moves(&st, st.pos), "steps": st.steps.iter().map(|s| json!({"part": s.label, "ids": s.ids, "way": s.way, "still": s.still, "group": s.group.is_some()})).collect::<Vec<_>>()}).to_string())
+        Ok(json!({"scope": st.scope_name, "axis": axis, "percent": st.pos, "in_group": st.outer.is_some(), "shown": moves(&st, st.pos), "steps": st.steps.iter().enumerate().map(|(k, s)| json!({"part": s.label, "ids": s.ids, "way": st.way(k), "auto": s.auto, "still": s.still, "group": s.group.is_some()})).collect::<Vec<_>>()}).to_string())
     }
 }
 
@@ -973,6 +1045,7 @@ impl exports::craft::plugin::ui_provider::Guest for Plugin {
                 "tabs" => Widget::Tabs(list(w).iter().map(|x| ui::Tab { label: t(&x["label"]), child: n(&x["child"]) }).collect()),
                 "toolbar" => Widget::Toolbar(list(w).iter().map(button).collect()),
                 "button" => Widget::Button(button(w)),
+                "progress" => Widget::Progress(t(w)),
                 "form" => Widget::Form(FormSpec { bind: t(&w["bind"]), fields: list(&w["fields"]).iter().map(|f| Field {
                     key: t(&f["key"]), label: t(&f["label"]), choices: list(&f["choices"]).iter().map(t).collect(), on_change: o(&f["on_change"]),
                     kind: match f["kind"].as_str() { Some("length") => FieldKind::Length, Some("toggle") => FieldKind::Toggle, Some("choice") => FieldKind::Choice, _ => FieldKind::Number },

@@ -103,6 +103,7 @@ fn steps(st: &State, parts: &[Part]) -> Vec<Value> {
             }
         }
         out.push(json!({
+            "name": s.label,
             "title": if s.title.is_empty() { &titles[k] } else { &s.title }, "text": s.text, "parts": mine[k].parts,
             "axis": st.axis, "way": st.way(k), "own": s.way.is_some(), "into": if s.group.is_some() { None } else { to[k].filter(|t| st.steps[*t].group.is_none()).map(|t| at[t]) },
         }));
@@ -111,7 +112,7 @@ fn steps(st: &State, parts: &[Part]) -> Vec<Value> {
 }
 
 /// The page, how many steps it has, and the bodies that could not be drawn.
-pub fn page(st: &State, d: &Design, parts: &[Part], title: &str) -> Res<(String, usize, Vec<String>)> {
+pub fn page(st: &State, d: &Design, parts: &[Part], title: &str, player: Option<u64>) -> Res<(String, usize, Vec<String>)> {
     let (mut meshes, mut missed) = (Meshes { names: vec![], list: vec![] }, Vec::new());
     let parent = frame(d, st.scope);
     let mut kinds: Vec<u64> = Vec::new();
@@ -126,7 +127,7 @@ pub fn page(st: &State, d: &Design, parts: &[Part], title: &str) -> Res<(String,
         drawn.push(json!({"name": p.name, "col": colour, "g": g, "m": []}));
     }
     let list = steps(st, parts);
-    let data = json!({"version": 2, "title": title, "intro": st.intro, "axis": st.axis, "meshes": meshes.list, "parts": drawn, "steps": list});
+    let data = json!({"version": 2, "title": title, "intro": st.intro, "player": player, "seq": st.one, "axis": st.axis, "meshes": meshes.list, "parts": drawn, "steps": list});
     // `</` would end the page's data block early.
     Ok((PAGE.replace("/*DATA*/", &data.to_string().replace("</", "<\\/")), list.len(), missed))
 }

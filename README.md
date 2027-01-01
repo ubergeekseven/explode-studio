@@ -8,27 +8,33 @@ A [SolidCraft](https://solidcraft.io) plugin that works out how your design goes
 
 ## Use
 
-Press **Explode Studio** on the Model or Assemble tab. Only parts can move, so if the design is loose bodies, the panel says so first: press **Bodies to parts** on the **Setup** tab.
+Press **Explode Studio** in the Plugins group. Nothing moves until you say so, and every button acts on the parts you picked, in the model or in the list.
 
-**Move parts yourself**
+Only parts can move. If the design is loose bodies, the panel says so first: press **Bodies to parts** on the **More** tab.
 
-1. On the **Move** tab, turn off **Automatic layout**. Everything goes back together.
-2. Click a part in the model, or its step in the table.
-3. Press an arrow such as **+Z**. Press it again to go further, or another one to turn a corner. Each part keeps its whole path.
-4. Or press **Place by hand**, drag the part with SolidCraft's own **Move/Copy**, and press **Place by hand** again. The plugin works out the path, checking the real shapes for walls in the way, and puts the design's own part back. Press the button before you drag: any other Move/Copy is a real change to the design, and stays.
-5. **Keep still** grounds a part. **Undo move** takes back the last leg. **Reset all** starts over.
+**Explode**
 
-**Or let it work out the order**
+With nothing picked, **Explode** moves every part clear of the others. With a part picked, only that one moves. Choose the direction and the spacing first or afterwards.
 
-**Reset all** sorts the parts into build order and spreads them along one direction. Change only the parts you want to.
+**Move**
 
-**Play it**
+- Press an arrow such as **+Z**. Press it again to go further, or another one to turn a corner. Each part keeps its whole path.
+- Or turn **Place by hand** on, drag the part with SolidCraft's own **Move/Copy**, and turn it off again. The plugin works out the path, checking the real shapes for walls in the way, and puts the design's own part back. Turn it on before you drag: any other Move/Copy is a real change to the design, and stays.
+- **Undo move** takes back the last leg. **Keep still** grounds a part.
 
-On the **Play** tab, **Together**, **◀**, **▶** and **Apart** run the view. With **One step at a time** on, ▶ takes the last part off and ◀ puts it back.
+**Reset**
 
-**Groups**
+Picked parts go home and forget their moves. With nothing picked, all of them do. Groups, joins and your text stay.
 
-On the **Group** tab, **Group** makes the picked parts move as one. **Open / Back** opens the group, where it has its own order, direction and moves, and leaves it again.
+**Play**
+
+What comes off first is at the top of the list, with its path. ● is out, ▶ is next, ○ is waiting. **◀** and **▶** step through it.
+
+**Play in browser** plays it smoothly, with a timeline you can drag. Open `Explode Studio player.html` from your guides folder once and leave it open beside SolidCraft: each press plays your latest moves there. SolidCraft doesn't let a plugin play motion in its own view.
+
+**Group**
+
+**Group** makes the picked parts move as one. **Open / Back** opens the group, where it has its own order, direction and moves, and leaves it again.
 
 Double-click a step to write its heading and instructions. The **Help** tab explains everything with examples.
 
@@ -40,7 +46,7 @@ Double-click a step to write its heading and instructions. The **Help** tab expl
 
 One HTML file, with the 3D model inside it. It needs no internet connection and no server.
 
-- **Build it** goes through the steps one at a time. **Take it apart** has a slider from together to apart.
+- **Build it** goes through the steps one at a time. **Take it apart** plays the moves one at a time, with a timeline to drag, or all together.
 - Parts follow the paths you gave them, corners included. A group gets its own steps before it goes on.
 - Click a step or a part to see only that, or hide parts to see behind them.
 - **Names** labels the parts.

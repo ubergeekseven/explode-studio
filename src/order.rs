@@ -154,6 +154,36 @@ pub fn distances(parts: &[Part], steps: &[Step], ax: usize, gap: f64) -> Vec<f64
     off
 }
 
+/// Where the steps marked `auto` go, along the axis, to clear the ones at `home` and each other.
+/// Steps later in the build order than the first one at home go up the axis, earlier ones down it;
+/// `flip` turns both round. Steps that are neither are out of the way already.
+pub fn lay_out(parts: &[Part], steps: &[Step], auto: &[bool], home: &[bool], ax: usize, gap: f64, flip: bool) -> Vec<f64> {
+    let n = steps.len();
+    let mut off = vec![0.0; n];
+    let first = home.iter().position(|h| *h).unwrap_or(0);
+    let after: Vec<usize> = (first..n).filter(|&k| auto[k] && !home[k]).collect();
+    let before: Vec<usize> = (0..first).rev().filter(|&k| auto[k] && !home[k]).collect();
+    for (seq, up) in [(after, !flip), (before, flip)] {
+        let mut placed: Vec<usize> = (0..n).filter(|&j| home[j]).collect();
+        let mut d = gap.max(1.0);
+        for k in seq {
+            for &j in &placed {
+                for &a in &steps[j].parts {
+                    for &b in &steps[k].parts {
+                        if cross_overlap(&parts[a], &parts[b], ax) >= BRUSH {
+                            let (q, p) = (&parts[a], &parts[b]);
+                            d = d.max(if up { q.hi[ax] + off[j] - p.lo[ax] } else { p.hi[ax] - q.lo[ax] - off[j] } + gap);
+                        }
+                    }
+                }
+            }
+            off[k] = if up { d } else { -d };
+            placed.push(k);
+        }
+    }
+    off
+}
+
 /// The step that holds the largest part: it stays still when everything moves at once.
 pub fn largest(parts: &[Part], steps: &[Step]) -> usize {
     let v = |k: usize| steps[k].parts.iter().map(|&i| parts[i].vol).fold(0.0, f64::max);
@@ -374,6 +404,30 @@ mod tests {
         let order = ["Motor shell", "M3 heat-set inserts, motor", "NEMA", "Rear plate", "M5x70", "Gearbox body", "M3x40", "Pump housing", "M3x10", "M3 nut, rotor", "Rotor base", "Roller", "608 bearing, roller", "Rotor cap", "M3x18", "608 bearing, front", "Pump cover", "M3x8 socket screw, cover", "M5 locknut"];
         assert!(names(&p, &s).iter().any(|n| n.starts_with("Pinion + Drive gear") || n.starts_with("Drive gear + Pinion")), "the gears move together");
         for w in order.windows(2) { assert!(pos(w[0]) < pos(w[1]), "{} before {}", w[0], w[1]); }
+    }
+
+    /// One part exploded clears the rest; all of them keep clear of each other, whichever way they go.
+    #[test]
+    fn only_the_chosen_steps_move() {
+        let p = pump();
+        let s = steps(&p, 2);
+        let n = s.len();
+        let big = largest(&p, &s);
+        for flip in [false, true] {
+            let home: Vec<bool> = (0..n).map(|k| k == big).collect();
+            let o = lay_out(&p, &s, &vec![true; n], &home, 2, 10.0, flip);
+            for a in 0..n { for b in 0..a { for &i in &s[a].parts { for &j in &s[b].parts {
+                if cross_overlap(&p[i], &p[j], 2) >= BRUSH {
+                    let gap = (p[i].lo[2] + o[a] - p[j].hi[2] - o[b]).max(p[j].lo[2] + o[b] - p[i].hi[2] - o[a]);
+                    assert!(gap > 9.99, "{} / {}: {gap}", p[i].name, p[j].name);
+                }
+            }}}}
+        }
+        let mut auto = vec![false; n];
+        auto[n - 1] = true;
+        let home: Vec<bool> = auto.iter().map(|a| !a).collect();
+        let o = lay_out(&p, &s, &auto, &home, 2, 10.0, false);
+        assert!(o[n - 1] >= 10.0 && o[..n - 1].iter().all(|x| *x == 0.0));
     }
 
     /// Fully apart, nothing in line overlaps.

@@ -38,6 +38,7 @@ aside{grid-area:side;border-left:1px solid var(--line);display:flex;flex-directi
 #list .sw{width:13px;height:13px;border-radius:3px;flex:none;border:1px solid #0004}#list .q{color:var(--soft);margin-left:auto;padding-left:6px;white-space:nowrap}
 #list .eye{border:0;background:none;padding:6px 9px;color:var(--soft);font-size:13px}#list li.off .go{opacity:.45}
 .hint{color:var(--soft);font-size:13px;padding:9px 14px;border-top:1px solid var(--line)}
+#track{flex:1;min-width:120px;display:flex;flex-direction:column;gap:3px}#track input{width:100%;margin:0}#tl{display:flex;gap:2px;margin:0 8px}#tl i{flex:1 1 0;min-width:0;font:600 11.5px/20px inherit;font-family:inherit;font-style:normal;padding:0 6px;border-radius:4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer;border:1px solid var(--line);border-bottom:3px solid var(--c);background:linear-gradient(90deg,var(--accent-bg) var(--f,0%),transparent var(--f,0%))}#tl i:nth-last-child(n+16),#tl i:nth-last-child(n+16)~i{font-size:0;padding:0}
 #print{display:none}
 body.embed h1{display:none}body.embed header{padding:7px 12px}body.embed #pdf{margin-left:auto}
 @media(max-width:800px){body{height:auto;min-height:100%;grid-template:"head" auto "view" 62vh "bar" auto "side" auto/minmax(0,1fr)}aside{border-left:0;border-top:1px solid var(--line)}#list{max-height:none}header{padding:10px 14px}#card{padding:9px 12px;max-width:calc(100% - 28px);top:auto;bottom:10px;left:10px}#card h2{font-size:15.5px}#tools{top:8px;right:8px}.long{display:none}#bar{padding:8px 12px;flex-wrap:wrap}#bar input{order:9;flex-basis:100%}#count{margin-left:auto}}
@@ -96,12 +97,17 @@ const box=p=>{let lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(const g of p.g){const
 parts.forEach(p=>{p.b=box(p);p.mid=[0,1,2].map(i=>(p.b.lo[i]+p.b.hi[i])/2)});
 const ease=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
 const span=Math.max(...parts.map(p=>p.b.hi[AX]))-Math.min(...parts.map(p=>p.b.lo[AX]));
+// Taking it apart: the steps that move, first off first, and how far each has got.
+const line=D.steps.map((s,k)=>k).filter(k=>D.steps[k].sub==null&&D.steps[k].way.length).reverse();
+let seq=D.seq??false,pdir=0,wait=0;
+const gone=k=>{const i=line.indexOf(k);return i<0?0:seq?ease(Math.max(0,Math.min(1,apart*line.length-i))):apart};
+const nowOff=()=>!seq||!line.length||apart<=0?-1:Math.min(line.length-1,Math.ceil(apart*line.length-1e-6)-1);
 // How a step's parts come in: the way the author moved them, else straight, from far enough to see them clear but never silly.
 const entry=s=>{if(s.own&&s.way.length)return s.way.map(l=>l.map(x=>x*Math.min(1,span*1.1/len(l))));const a=s.axis,d=Math.min(span*1.1,Math.max(span*.25,...s.parts.map(i=>(parts[i].b.hi[a]-parts[i].b.lo[a])*1.15))),o=[0,0,0];o[a]=s.into!=null?-d:d;return[o]};
 /** What a part does now: {d: its offset, a: opacity 0..1, hot: part of this step}. */
 function pose(p){
   const outer=D.steps[p.join??p.step];
-  if(mode==='apart'){let d=along(outer.way,apart);
+  if(mode==='apart'){let d=along(outer.way,gone(p.join??p.step));
     // A group opens up once one of its parts is in focus.
     if(p.join!=null&&focus&&focus.some(i=>parts[i].join===p.join))d=add(d,along(D.steps[p.step].way,apart));
     return{d,a:p.hide?0:focus&&!focus.includes(p.i)?.09:1,hot:!!focus&&focus.includes(p.i)}}
@@ -118,7 +124,7 @@ const basis=()=>{const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=M
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 function wanted(aspect){const B=basis();let a=[1e9,1e9,1e9],z=[-1e9,-1e9,-1e9],any=false;for(const p of parts){const s=pose(p);if(s.a<.5)continue;any=true;
     // Framed for the whole move, so the camera stays put while parts travel.
-    const ds=mode==='build'?(t<1&&len(s.d)?[V0,...entry(D.steps[cur]).map((_,i,w)=>w.slice(0,i+1).reduce((a,l)=>add(a,l),V0))]:[V0]):[s.d];
+    const ds=mode==='apart'&&seq?[V0,...D.steps[p.join??p.step].way.map((_,i,w)=>w.slice(0,i+1).reduce((a,l)=>add(a,l),V0))]:mode==='build'?(t<1&&len(s.d)?[V0,...entry(D.steps[cur]).map((_,i,w)=>w.slice(0,i+1).reduce((a,l)=>add(a,l),V0))]:[V0]):[s.d];
     for(const d of ds)for(let c=0;c<8;c++){const v=[0,1,2].map(i=>(c>>i&1?p.b.hi[i]:p.b.lo[i])+d[i]),e=[dot(v,B.r),dot(v,B.u),dot(v,B.f)];for(let i=0;i<3;i++){a[i]=Math.min(a[i],e[i]);z[i]=Math.max(z[i],e[i])}}}
   if(!any)return null;const m=[0,1,2].map(i=>(a[i]+z[i])/2);return{t:[0,1,2].map(i=>m[0]*B.r[i]+m[1]*B.u[i]+m[2]*B.f[i]),h:Math.max((z[1]-a[1])/2,(z[0]-a[0])/2/aspect)*1.14}}
 function camera(aspect){const B=basis(),R=4*(span+Math.max(...D.steps.map(s=>s.way.reduce((n,l)=>n+len(l),0)))+500),x=1/(half*aspect),y=1/half,z=1/R;
@@ -143,7 +149,8 @@ function labels(){const s=$('#lab');s.replaceChildren();if(!names)return;const w
 let dirty=true,last=0;const redraw=()=>{dirty=true};
 function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
   if(mode==='build'&&t<1){t=still?1:Math.min(1,t+dt/1.25);dirty=true;if(t===1&&playing)setTimeout(()=>{if(playing&&t===1)cur<N-1?step(cur+1):play(false)},900)}
-  if(mode==='apart'&&gT!=null){const k=still?1:1-Math.exp(-dt*5);apart+=(gT-apart)*k;if(Math.abs(gT-apart)<.002){apart=gT;gT=null;if(playing)setTimeout(()=>{if(playing&&mode==='apart')gT=apart>.5?0:1},700)}$('#sl').value=apart*100;count();dirty=true}
+  if(mode==='apart'&&playing){if(wait>0)wait-=dt;else{const n=line.length,T=seq?n*Math.max(.4,Math.min(1.3,16/Math.max(n,1))):2.4;apart=Math.max(0,Math.min(1,apart+pdir*dt/T));if(apart===0||apart===1){pdir=apart?-1:1;wait=1.1}slide();dirty=true}}
+  if(mode==='apart'&&gT!=null){const k=still?1:1-Math.exp(-dt*5);apart+=(gT-apart)*k;if(Math.abs(gT-apart)<.002){apart=gT;gT=null}slide();dirty=true}
   const r=devicePixelRatio||1,w=Math.round(cv.clientWidth*r),h=Math.round(cv.clientHeight*r);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;dirty=true}
   // Look from below while something goes in from behind, unless the reader has turned the view.
   if(!turned){const goal=mode==='build'&&D.steps[cur].into!=null&&D.steps[cur].axis===2?.5:-.48;if(Math.abs(goal-pitch)>.003){pitch+=(goal-pitch)*(still?1:1-Math.exp(-dt*6));dirty=true}}
@@ -151,23 +158,28 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
   if(dirty&&gl&&w&&h){dirty=false;draw(w,h);labels()}requestAnimationFrame(frame)}let half0=false;
 // ---------- controls ----------
 function step(k){cur=Math.max(0,Math.min(N-1,k));t=0;focus=null;ui();redraw()}
-function play(on){playing=on;if(on){if(mode==='build'){if(cur===N-1&&t===1)step(0);else if(t===1)step(cur+1)}else gT=apart>.5?0:1}else gT=null;bar()}
+function play(on){playing=on;gT=null;if(on){if(mode==='build'){if(cur===N-1&&t===1)step(0);else if(t===1)step(cur+1)}else{pdir=apart>=1?-1:1;wait=0}}bar()}
 function setMode(m){mode=m;play(false);focus=null;user=false;t=1;ui();redraw()}
 function card(){const c=$('#card');c.replaceChildren();if(mode==='build'){const s=D.steps[cur];c.append(el('div',{className:'n',textContent:`Step ${cur+1} of ${N}`+(s.group?' · '+s.group:'')}),el('h2',{textContent:s.title}));if(s.text)c.append(el('p',{textContent:s.text}))}
   if(focus){const p=parts[focus[0]];if(mode==='apart')c.append(el('h2',{textContent:p.name}),el('p',{textContent:`${focus.length>1?focus.length+' of these. ':''}Goes on in step ${p.step+1}.`}));c.append(el('div',{className:'row'},el('button',{textContent:'Show the rest',onclick(){focus=null;ui();redraw()}}),el('button',{textContent:'Hide '+(focus.length>1?'these':'this'),onclick(){focus.forEach(i=>parts[i].hide=true);focus=null;ui();redraw()}})))}
+  else if(mode==='apart'&&nowOff()>=0&&apart<1){const k=line[nowOff()],s=D.steps[k];c.append(el('div',{className:'n',textContent:`${nowOff()+1} of ${line.length}`}),el('h2',{textContent:s.name}))}
   else if(mode==='apart'&&D.intro&&!names)c.append(el('p',{textContent:D.intro}));c.hidden=!c.childNodes.length}
+const slide=()=>{const s=$('#sl');if(s)s.value=apart*100;count();const n=nowOff();if(slide.n!==n){slide.n=n;card()}document.querySelectorAll('#tl i').forEach((e,i)=>{e.style.setProperty('--f',gone(line[i])*100+'%')})};
 const count=()=>{const c=$('#count');if(c)c.textContent=mode==='build'?`${cur+1} / ${N}`:Math.round(apart*100)+'% apart'};
 function bar(){const b=$('#bar');b.replaceChildren();const P=el('button',{textContent:playing?'Pause':'Play',onclick(){play(!playing)}});
   if(mode==='build'){const sl=el('input',{id:'sl',type:'range',min:1,max:N,step:1,value:cur+1,oninput(){playing=false;step(this.value-1)}});sl.setAttribute('aria-label','Step');b.append(el('button',{textContent:'Back',disabled:cur===0,onclick(){playing=false;step(cur-1)}}),el('button',{textContent:'Next',disabled:cur===N-1,onclick(){playing=false;step(cur+1)}}),P,sl)}
-  else{const sl=el('input',{id:'sl',type:'range',min:0,max:100,step:.1,value:apart*100,oninput(){playing=false;gT=null;apart=this.value/100;P.textContent='Play';count();redraw()}});sl.setAttribute('aria-label','How far apart');b.append(P,el('span',{className:'long',textContent:'Together'}),sl,el('span',{className:'long',textContent:'Apart'}))}
-  b.append(el('span',{id:'count'}));count()}
+  else{const sl=el('input',{id:'sl',type:'range',min:0,max:100,step:.1,value:apart*100,oninput(){playing=false;gT=null;apart=this.value/100;P.textContent='Play';slide();redraw()}});sl.setAttribute('aria-label','How far apart');
+    const col=k=>parts[D.steps[k].parts[0]].col,tl=el('div',{id:'tl'});
+    if(seq)line.forEach((k,i)=>{const s=D.steps[k],e=el('i',{textContent:s.name,title:`${i+1}. ${s.name}: ${s.way.map(w=>w.map((x,a)=>Math.abs(x)>1e-6?'XYZ'[a]+(x>0?'+':'−')+Math.round(Math.abs(x)):'').filter(Boolean).join(' ')).join(', then ')} mm`,onclick(){playing=false;gT=(i+1)/line.length;bar()}});e.style.setProperty('--c',col(k));tl.append(e)});
+    b.append(P,el('div',{id:'track'},tl,sl),el('button',{textContent:'One at a time',ariaPressed:String(seq),onclick(){seq=!seq;playing=false;ui();redraw()}}))}
+  b.append(el('span',{id:'count'}));mode==='apart'?slide():count()}
 function list(){const L=$('#list'),y=L.scrollTop;L.replaceChildren();const st=tab==='steps';$('#tS').setAttribute('aria-selected',st);$('#tP').setAttribute('aria-selected',!st);
   const same=(a,b)=>a&&a.length===b.length&&a.every(x=>b.includes(x));
   if(st)D.steps.forEach((s,k)=>{const on=mode==='build'?k===cur:same(focus,s.parts),li=el('li',{className:on?'on':''},el('button',{className:'go',onclick(){playing=false;if(mode==='build')step(k);else{focus=on?null:[...s.parts];ui();redraw()}}},el('span',{className:'num',textContent:k+1}),el('span',{textContent:s.title})));L.append(li);if(on&&mode==='build')requestAnimationFrame(()=>{const a=li.offsetTop-L.offsetTop;if(innerWidth>800&&(a<L.scrollTop||a+li.offsetHeight>L.scrollTop+L.clientHeight))L.scrollTop=a-L.clientHeight/2})});
   else kinds.forEach(k=>{const off=k.ids.every(i=>parts[i].hide),on=same(focus,k.ids),sw=el('span',{className:'sw'});sw.style.background=k.col;const go=el('button',{className:'go',onclick(){focus=on?null:[...k.ids];k.ids.forEach(i=>parts[i].hide=false);ui();redraw()}},sw,el('span',{textContent:k.name}),el('span',{className:'q',textContent:k.ids.length+'×'}));const eye=el('button',{className:'eye',textContent:off?'Show':'Hide',onclick(){k.ids.forEach(i=>parts[i].hide=!off);if(on)focus=null;ui();redraw()}});eye.setAttribute('aria-label',(off?'Show ':'Hide ')+k.name);L.append(el('li',{className:(on?'on':'')+(off?' off':'')},go,eye))});
   L.scrollTop=y;$('#hint').textContent=st?(mode==='build'?'Pick a step to jump to it.':'Pick a step to see only its parts.'):'Pick a part to focus on it, or hide it to see behind.'}
 function ui(){$('#mB').setAttribute('aria-pressed',mode==='build');$('#mX').setAttribute('aria-pressed',mode==='apart');card();bar();list();history.replaceState(null,'',mode==='build'?'#step='+(cur+1):'#apart')}
-$('#mB').onclick=()=>setMode('build');$('#mX').onclick=()=>{apart=0;setMode('apart');gT=1};$('#tS').onclick=()=>{tab='steps';list()};$('#tP').onclick=()=>{tab='parts';list()};
+$('#mB').onclick=()=>setMode('build');$('#mX').onclick=()=>{apart=0;setMode('apart');if(seq)play(true);else gT=1};$('#tS').onclick=()=>{tab='steps';list()};$('#tP').onclick=()=>{tab='parts';list()};
 $('#names').onclick=e=>{names=!names;e.currentTarget.setAttribute('aria-pressed',names);card();redraw()};
 $('#fit').onclick=()=>{user=false;yaw=-.72;turned=false;focus=null;parts.forEach(p=>p.hide=false);ui();redraw()};
 const pts=new Map();let moved=0,pinch=0;
@@ -187,7 +199,10 @@ $('#pdf').onclick=()=>{const keep={mode,cur,t,apart,focus,user,tgt,half,w:cv.wid
   const done=[],keepPitch=pitch;D.steps.forEach((s,k)=>{cur=k;t=.4;pitch=s.into!=null&&s.axis===2?.5:-.48;const g=wanted(4/3);if(g){tgt=g.t;half=g.h}draw(1200,900);const im=el('img',{src:cv.toDataURL('image/png'),alt:''});done.push(im.decode().catch(()=>0));P.append(el('section',{},im,el('div',{},el('h2',{textContent:`${k+1}. ${s.title}`}),el('p',{textContent:s.text||''}))))});
   if(q.get('theme'))document.documentElement.dataset.theme=q.get('theme');else delete document.documentElement.dataset.theme;pitch=keepPitch;({mode,cur,t,apart,focus,user,tgt,half}=keep);cv.width=keep.w;cv.height=keep.h;redraw();Promise.all(done).then(()=>print())};
 const h0=location.hash.match(/step=(\d+)/);if(h0)cur=Math.min(N,Math.max(1,+h0[1]))-1;if(location.hash==='#apart')mode='apart';ui();if(gl)requestAnimationFrame(frame);
-window.explodeGuide={step,setMode,setApart(x){gT=null;apart=x;redraw()},labels(on){names=on;$('#names').setAttribute('aria-pressed',on);card();redraw()},state:()=>({mode,cur,t,apart,half})};
+// The player SolidCraft's Play button feeds: it asks the small file beside it whether there is something newer.
+if(D.player){const ask=()=>{const s=document.createElement('script');s.src='Explode Studio player.js?'+Date.now();s.onload=s.onerror=()=>s.remove();document.head.append(s)};window.explodePlayer=n=>{if(n!==D.player)location.reload()};setInterval(ask,700);
+  apart=0;setMode('apart');play(true)}
+window.explodeGuide={step,setMode,setApart(x){gT=null;apart=x;slide();redraw()},labels(on){names=on;$('#names').setAttribute('aria-pressed',on);card();redraw()},state:()=>({mode,cur,t,apart,half})};
 </script>
 </body>
 </html>

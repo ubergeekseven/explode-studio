@@ -1,54 +1,61 @@
 ## Start
-Move it yourself
-1. Open the Move tab and turn off Automatic layout.
-2. Click a part in the model, like the lid.
-3. Press +Z, +X or any arrow to move it. Press more to go further, or in a new direction.
-4. Do the next part. Each part remembers its whole path.
-5. On the Play tab, press Together and then ▶ to watch it.
+Nothing moves until you say so
+Opening the plugin leaves every part where it is. Buttons act on the parts you picked. With nothing picked, Explode and Reset act on all of them.
 
-Or let it work it out
-Press Reset all. Every part moves apart in build order, along one direction. Then change only the parts you want to.
+Let it do everything
+On the Explode tab, press Explode with nothing picked. Every part moves clear of the others.
+
+Or one part at a time
+1. Pick a part, like the lid, in the model or in the list.
+2. Press Explode, or use the arrows on the Move tab.
+3. Do the next part.
+4. On the Play tab, press Play in browser, or step with ◀ and ▶.
+
+Something went wrong?
+Pick that part and press Reset. It goes home and forgets its move. With nothing picked, all parts do. Ctrl+Z works too.
 
 If parts won't move
-Loose bodies can't move, only parts can. On the Setup tab, press Bodies to parts.
+Loose bodies can't move, only parts can. On the More tab, press Bodies to parts.
 
-Made a mistake?
-Undo move takes back the last move of the picked part. Press it again for the one before. Reset all starts over. Ctrl+Z works too.
-
-What the buttons act on
-The parts lit up in the model. Clicking a step lights up its parts. Hold Ctrl in the model to pick several.
+Picking
+Click a part in the model, or a step in the list. Click the step again to let go. Hold Ctrl in the model to pick several.
 
 ## Move
-Arrows and Move by
-Each press moves the picked parts by that much. Different directions become separate legs, in order.
+Arrows
+Each press moves the picked parts by Move by. Different directions become separate legs, in order.
 Example: +Z twice, then +X. The board goes up out of the case, then across.
 
 Place by hand
-Places a part by dragging it:
-1. Pick the part and press Place by hand.
+1. Pick the part and turn Place by hand on.
 2. Press Move/Copy on the Model tab, drag the arrows, and press Done.
-3. Press Place by hand again.
+3. Turn Place by hand off.
 It works out the path, and puts the real part back where it was. Turning a part is ignored.
-Press it before you drag: without it, Move/Copy changes the design itself.
-Example: drag a board to the bench beside the case. It will lift out first, then go across.
+Turn it on before you drag: without it, Move/Copy changes the design itself.
+
+Undo move
+Takes back the last leg of the picked part's move.
 
 Keep still
-Grounds the picked parts while the rest moves. Press again to let go.
-Example: the case, while its lid and boards come out.
+Grounds the picked parts. Explode with nothing picked leaves them alone. Press again to let go.
 
-Automatic layout
-On: every part you haven't moved yourself goes where the plugin puts it. Off: only what you move will move.
+Reading the list
+What comes off first is at the top, with its path beside it.
+● is out, ▶ is next, ○ is waiting. No mark means it has no move.
 
-## Order
-Play one step at a time
-On the Play tab, turn on One step at a time. ▶ takes the last step off and ◀ puts it back.
+Playing in SolidCraft
+Each press of ▶ takes the next part off, and ◀ puts it back. SolidCraft can't run a plugin's moves by itself, so this goes one press at a time.
+Turn One at a time off to move them all together.
 
+Play in browser
+Plays it all smoothly, with a timeline you can drag. Open Explode Studio player.html from your guides folder once, and leave it open beside SolidCraft. Each press plays your latest moves there.
+
+## Group
 Earlier and Later
-Moves the picked steps in the build order. Step 1 is the first part you put down.
-Example: the seal goes on before the cover. Pick the seal and press Earlier.
+On the Play tab. Earlier makes the picked part come off sooner.
+Example: the cover comes off before the seal. Pick the cover and press Earlier.
 
 Join and Split
-Join makes the picked steps move as one. Split breaks a step or a group back up.
+Join makes the picked parts one step. Split breaks a step or a group back up.
 Example: a motor and its shaft drawn as two parts.
 
 Group
@@ -59,23 +66,23 @@ Open / Back
 Opens the picked group, to work on it alone. Press it again to go back to the whole design.
 
 ## More
+Direction and Spacing
+On the Explode tab. Which way Explode sends parts, and the gap it leaves. Parts you already exploded follow when you change them.
+
 Use selection
 Takes apart only the assembly you picked.
 
 Auto order
-Works out the order afresh. Your own moves, groups and text stay.
+Works out the order afresh. Your moves, groups and text stay.
 
 Bodies to parts
 Makes each loose body a part, so it can move. Undo puts them back.
 
-Spacing and Direction
-The gap and the axis of the automatic layout.
-
 Edit text
-Writes the heading and instructions for the picked step. Double-clicking a step does the same. Steps with your own text start with *.
+Writes the heading and instructions for the picked step. Double-clicking a step does the same. Steps with your own text have a *.
 
-Save exploded view
-Keeps this arrangement for drawings. SolidCraft stores only where each part ends up, so a path with corners becomes a straight line there.
+Save view
+Keeps this arrangement as an exploded view for drawings. SolidCraft stores only where each part ends up, so a path with corners becomes a straight line there.
 
 Make HTML guide
 Writes one web page with the 3D model, every step and its full path, and a print version.

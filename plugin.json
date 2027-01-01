@@ -1,7 +1,7 @@
 {
   "id": "explode-studio",
   "name": "Explode Studio",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Works out how a design goes together, takes it apart step by step, and writes an interactive HTML assembly guide.",
   "min_host_version": "0.79.0",
   "capabilities": [
@@ -110,6 +110,12 @@
               "title": "Instructions",
               "maxLength": 2000,
               "description": "Anything to watch out for. Example: Use the 8 mm screws here. Longer ones bottom out before they clamp."
+            },
+            "name": {
+              "type": "string",
+              "title": "Group name",
+              "maxLength": 80,
+              "description": "Only for a group: what its parts are together. Example: Roller assembly."
             }
           },
           "required": [
@@ -292,24 +298,36 @@
       },
       {
         "name": "reset",
-        "title": "Reset All",
-        "description": "Starts over: automatic order, nothing joined, grouped, held still or moved by hand. The text you wrote stays. Example: a few moves went wrong and you want a clean start.",
+        "title": "Reset",
+        "description": "Picked parts go back home and forget their moves. With nothing picked, all parts do. Groups, joins and your text stay. Example: a board went the wrong way. Pick it, press Reset, and move it again.",
         "effect": "edit",
         "input_schema": {
           "type": "object",
-          "title": "Reset All",
+          "title": "Reset",
           "properties": {},
           "additionalProperties": true
         }
       },
       {
-        "name": "use-position",
-        "title": "Place by Hand",
-        "description": "Press it, drag the picked part with Move/Copy, and press it again. The way it went becomes its move, and the design's own part goes back. Example: lift a board out of its case and drop it beside it.",
+        "name": "play",
+        "title": "Play in Browser",
+        "description": "Plays your moves smoothly, with a timeline you can drag. Open Explode Studio player.html from the guides folder once and leave it open: each press plays your latest moves there.",
         "effect": "edit",
         "input_schema": {
           "type": "object",
-          "title": "Place by Hand",
+          "title": "Play in Browser",
+          "properties": {},
+          "additionalProperties": true
+        }
+      },
+      {
+        "name": "explode",
+        "title": "Explode",
+        "description": "Picked parts move clear of the rest along the chosen direction. With nothing picked, all parts do, except those you moved or grounded yourself. Example: pick the lid and press Explode. Only the lid comes off.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Explode",
           "properties": {},
           "additionalProperties": true
         }
@@ -365,7 +383,7 @@
       {
         "name": "set",
         "title": "Set",
-        "description": "Changes one of the panel's settings: pos, one, gap, axis, by or auto. Example: {\"gap\": 20} for 20 mm between parts.",
+        "description": "Changes one of the panel's settings: pos, one, gap, axis, by or hand. Example: {\"gap\": 20} for 20 mm between parts.",
         "effect": "edit",
         "input_schema": {
           "type": "object",
@@ -458,37 +476,6 @@
           "properties": {},
           "additionalProperties": true
         }
-      },
-      {
-        "name": "name-group",
-        "title": "Name Group",
-        "description": "Names a group. The name is used in the steps and in the guide.",
-        "effect": "edit",
-        "model_group": false,
-        "input_schema": {
-          "type": "object",
-          "title": "Name Group",
-          "properties": {
-            "step": {
-              "type": "integer",
-              "title": "Step",
-              "minimum": 1,
-              "description": "The group's number in the table."
-            },
-            "name": {
-              "type": "string",
-              "title": "Name",
-              "maxLength": 80,
-              "description": "What these parts are together. Example: Roller assembly."
-            }
-          },
-          "required": [
-            "step"
-          ],
-          "x-solidcraft-icon": "icons/explode.svg",
-          "x-solidcraft-field-order": "declared",
-          "x-solidcraft-preview": false
-        }
       }
     ],
     "ui": {
@@ -510,28 +497,12 @@
                 "widget": {
                   "tabs": [
                     {
-                      "label": "Play",
-                      "child": 1
-                    },
-                    {
-                      "label": "Move",
-                      "child": 7
-                    },
-                    {
-                      "label": "Group",
-                      "child": 13
-                    },
-                    {
-                      "label": "Setup",
-                      "child": 16
-                    },
-                    {
-                      "label": "Save",
-                      "child": 20
+                      "label": "Steps",
+                      "child": 27
                     },
                     {
                       "label": "Help",
-                      "child": 23
+                      "child": 29
                     }
                   ]
                 }
@@ -540,10 +511,7 @@
                 "widget": {
                   "group": [
                     2,
-                    3,
-                    4,
-                    5,
-                    6
+                    3
                   ]
                 }
               },
@@ -551,24 +519,14 @@
                 "widget": {
                   "toolbar": [
                     {
-                      "label": "Together",
-                      "icon": "component",
-                      "entry": "together"
-                    },
-                    {
-                      "label": "◀",
-                      "icon": null,
-                      "entry": "less"
-                    },
-                    {
-                      "label": "▶",
-                      "icon": null,
-                      "entry": "more"
-                    },
-                    {
-                      "label": "Apart",
+                      "label": "Explode",
                       "icon": "explode",
-                      "entry": "apart"
+                      "entry": "explode"
+                    },
+                    {
+                      "label": "Reset",
+                      "icon": "refresh",
+                      "entry": "reset"
                     }
                   ]
                 }
@@ -579,16 +537,23 @@
                     "bind": "/ctl",
                     "fields": [
                       {
-                        "key": "pos",
-                        "label": "Apart %",
-                        "kind": "number",
-                        "choices": [],
+                        "key": "axis",
+                        "label": "Direction",
+                        "kind": "choice",
+                        "choices": [
+                          "X",
+                          "Y",
+                          "Z",
+                          "-X",
+                          "-Y",
+                          "-Z"
+                        ],
                         "on_change": "set"
                       },
                       {
-                        "key": "one",
-                        "label": "One step at a time",
-                        "kind": "toggle",
+                        "key": "gap",
+                        "label": "Spacing",
+                        "kind": "length",
                         "choices": [],
                         "on_change": "set"
                       }
@@ -598,72 +563,11 @@
               },
               {
                 "widget": {
-                  "toolbar": [
-                    {
-                      "label": "Earlier",
-                      "icon": null,
-                      "entry": "earlier"
-                    },
-                    {
-                      "label": "Later",
-                      "icon": null,
-                      "entry": "later"
-                    },
-                    {
-                      "label": "Edit text",
-                      "icon": null,
-                      "entry": "words"
-                    }
-                  ]
-                }
-              },
-              {
-                "widget": {
-                  "toolbar": [
-                    {
-                      "label": "Join",
-                      "icon": "combine",
-                      "entry": "join"
-                    },
-                    {
-                      "label": "Split",
-                      "icon": "split_face",
-                      "entry": "split"
-                    },
-                    {
-                      "label": "Reset all",
-                      "icon": null,
-                      "entry": "reset"
-                    }
-                  ]
-                }
-              },
-              {
-                "widget": {
-                  "table": {
-                    "bind": "/steps",
-                    "row_id": "id",
-                    "columns": [
-                      {
-                        "key": "part",
-                        "label": "Steps, first to last",
-                        "unit": null
-                      }
-                    ],
-                    "select": "multi",
-                    "on_select": "pick",
-                    "on_edit": "words"
-                  }
-                }
-              },
-              {
-                "widget": {
                   "group": [
-                    8,
-                    9,
-                    10,
-                    11,
-                    12
+                    5,
+                    6,
+                    7,
+                    8
                   ]
                 }
               },
@@ -672,13 +576,6 @@
                   "form": {
                     "bind": "/ctl",
                     "fields": [
-                      {
-                        "key": "auto",
-                        "label": "Automatic layout",
-                        "kind": "toggle",
-                        "choices": [],
-                        "on_change": "set"
-                      },
                       {
                         "key": "by",
                         "label": "Move by",
@@ -728,31 +625,36 @@
               },
               {
                 "widget": {
-                  "toolbar": [
-                    {
-                      "label": "Place by hand",
-                      "icon": null,
-                      "entry": "use-position"
-                    },
-                    {
-                      "label": "Undo move",
-                      "icon": null,
-                      "entry": "undo-move"
-                    }
-                  ]
+                  "form": {
+                    "bind": "/ctl",
+                    "fields": [
+                      {
+                        "key": "hand",
+                        "label": "Place by hand",
+                        "kind": "toggle",
+                        "choices": [],
+                        "on_change": "set"
+                      }
+                    ]
+                  }
                 }
               },
               {
                 "widget": {
                   "toolbar": [
                     {
+                      "label": "Undo move",
+                      "icon": null,
+                      "entry": "undo-move"
+                    },
+                    {
                       "label": "Keep still",
                       "icon": null,
                       "entry": "still"
                     },
                     {
-                      "label": "Reset all",
-                      "icon": null,
+                      "label": "Reset",
+                      "icon": "refresh",
                       "entry": "reset"
                     }
                   ]
@@ -760,27 +662,94 @@
               },
               {
                 "widget": {
-                  "table": {
-                    "bind": "/steps",
-                    "row_id": "id",
-                    "columns": [
+                  "group": [
+                    10,
+                    11,
+                    12,
+                    13,
+                    14
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "toolbar": [
+                    {
+                      "label": "Together",
+                      "icon": "component",
+                      "entry": "together"
+                    },
+                    {
+                      "label": "◀",
+                      "icon": null,
+                      "entry": "less"
+                    },
+                    {
+                      "label": "▶",
+                      "icon": null,
+                      "entry": "more"
+                    },
+                    {
+                      "label": "Apart",
+                      "icon": "explode",
+                      "entry": "apart"
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "progress": "/play"
+                }
+              },
+              {
+                "widget": {
+                  "form": {
+                    "bind": "/ctl",
+                    "fields": [
                       {
-                        "key": "part",
-                        "label": "Steps, first to last",
-                        "unit": null
+                        "key": "one",
+                        "label": "One at a time",
+                        "kind": "toggle",
+                        "choices": [],
+                        "on_change": "set"
                       }
-                    ],
-                    "select": "multi",
-                    "on_select": "pick",
-                    "on_edit": "words"
+                    ]
                   }
                 }
               },
               {
                 "widget": {
+                  "toolbar": [
+                    {
+                      "label": "Play in browser",
+                      "icon": "web",
+                      "entry": "play"
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "toolbar": [
+                    {
+                      "label": "Earlier",
+                      "icon": null,
+                      "entry": "earlier"
+                    },
+                    {
+                      "label": "Later",
+                      "icon": null,
+                      "entry": "later"
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
                   "group": [
-                    14,
-                    15
+                    16,
+                    17
                   ]
                 }
               },
@@ -793,11 +762,6 @@
                       "entry": "group"
                     },
                     {
-                      "label": "Ungroup",
-                      "icon": null,
-                      "entry": "split"
-                    },
-                    {
                       "label": "Open / Back",
                       "icon": null,
                       "entry": "open-group"
@@ -807,28 +771,26 @@
               },
               {
                 "widget": {
-                  "table": {
-                    "bind": "/steps",
-                    "row_id": "id",
-                    "columns": [
-                      {
-                        "key": "part",
-                        "label": "Steps, first to last",
-                        "unit": null
-                      }
-                    ],
-                    "select": "multi",
-                    "on_select": "pick",
-                    "on_edit": "words"
-                  }
+                  "toolbar": [
+                    {
+                      "label": "Join",
+                      "icon": "combine",
+                      "entry": "join"
+                    },
+                    {
+                      "label": "Split",
+                      "icon": "split_face",
+                      "entry": "split"
+                    }
+                  ]
                 }
               },
               {
                 "widget": {
                   "group": [
-                    17,
-                    18,
-                    19
+                    19,
+                    20,
+                    21
                   ]
                 }
               },
@@ -855,42 +817,12 @@
                       "label": "Bodies to parts",
                       "icon": "split_body",
                       "entry": "bodies-to-parts"
+                    },
+                    {
+                      "label": "Edit text",
+                      "icon": null,
+                      "entry": "words"
                     }
-                  ]
-                }
-              },
-              {
-                "widget": {
-                  "form": {
-                    "bind": "/ctl",
-                    "fields": [
-                      {
-                        "key": "gap",
-                        "label": "Spacing",
-                        "kind": "length",
-                        "choices": [],
-                        "on_change": "set"
-                      },
-                      {
-                        "key": "axis",
-                        "label": "Direction",
-                        "kind": "choice",
-                        "choices": [
-                          "X",
-                          "Y",
-                          "Z"
-                        ],
-                        "on_change": "set"
-                      }
-                    ]
-                  }
-                }
-              },
-              {
-                "widget": {
-                  "group": [
-                    21,
-                    22
                   ]
                 }
               },
@@ -898,16 +830,10 @@
                 "widget": {
                   "toolbar": [
                     {
-                      "label": "Save exploded view",
+                      "label": "Save view",
                       "icon": "save",
                       "entry": "save-view"
-                    }
-                  ]
-                }
-              },
-              {
-                "widget": {
-                  "toolbar": [
+                    },
                     {
                       "label": "Make HTML guide",
                       "icon": "web",
@@ -920,20 +846,24 @@
                 "widget": {
                   "tabs": [
                     {
-                      "label": "Start",
-                      "child": 24
+                      "label": "Explode",
+                      "child": 1
                     },
                     {
                       "label": "Move",
-                      "child": 25
+                      "child": 4
                     },
                     {
-                      "label": "Order",
-                      "child": 26
+                      "label": "Play",
+                      "child": 9
+                    },
+                    {
+                      "label": "Group",
+                      "child": 15
                     },
                     {
                       "label": "More",
-                      "child": 27
+                      "child": 18
                     }
                   ]
                 }
@@ -964,7 +894,7 @@
                     "columns": [
                       {
                         "key": "t",
-                        "label": "Moving parts yourself",
+                        "label": "Moving and playing",
                         "unit": null
                       }
                     ],
@@ -1000,7 +930,7 @@
                     "columns": [
                       {
                         "key": "t",
-                        "label": "Setting up and saving",
+                        "label": "Everything else",
                         "unit": null
                       }
                     ],
@@ -1008,6 +938,54 @@
                     "on_select": null,
                     "on_edit": null
                   }
+                }
+              },
+              {
+                "widget": {
+                  "group": [
+                    22,
+                    28
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/steps",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "part",
+                        "label": "Comes off first at the top",
+                        "unit": null
+                      }
+                    ],
+                    "select": "multi",
+                    "on_select": "pick",
+                    "on_edit": "words"
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "tabs": [
+                    {
+                      "label": "Start",
+                      "child": 23
+                    },
+                    {
+                      "label": "Move",
+                      "child": 24
+                    },
+                    {
+                      "label": "Group",
+                      "child": 25
+                    },
+                    {
+                      "label": "More",
+                      "child": 26
+                    }
+                  ]
                 }
               }
             ]
