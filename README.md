@@ -69,7 +69,7 @@ To put a guide in a web page:
 
 ## Videos
 
-**Make video** on the More tab writes a page that Help Video Studio films step by step. Choose whether it shows the design being built or taken apart, then press **From a 3D guide…** there and pick the file. Each step's heading becomes its caption, and its instructions are what a voice can say.
+**Make video** on the More tab writes a page that [Help Video Studio](https://github.com/ubergeekseven/help-video-studio-releases/releases) films step by step. Choose whether it shows the design being built or taken apart, then press **From a 3D guide…** there and pick the file. Each step's heading becomes its caption, and its instructions are what a voice can say.
 
 Other programs can draw the guide's steps too, through `window.hvsScene` in the page.
 
