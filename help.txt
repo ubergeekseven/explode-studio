@@ -29,6 +29,7 @@ Places a part by dragging it:
 2. Press Move/Copy on the Model tab, drag the arrows, and press Done.
 3. Press Place by hand again.
 It works out the path, and puts the real part back where it was. Turning a part is ignored.
+Press it before you drag: without it, Move/Copy changes the design itself.
 Example: drag a board to the bench beside the case. It will lift out first, then go across.
 
 Keep still

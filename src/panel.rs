@@ -52,8 +52,8 @@ pub(crate) struct State {
     one: bool,
     /// Only what the user moves moves.
     manual: bool,
-    /// A part is ready to be dragged: the panel says how.
-    waiting: bool,
+    /// The parts made ready to be dragged. Only these are ever put back: any other move is a change to the design.
+    waiting: Vec<u64>,
     /// The newest id in the design when the plugin last ran: what a drag leaves in the history is newer.
     mark: u64,
     /// How far one press of an arrow moves a part.
@@ -82,7 +82,7 @@ impl State {
             pos: d["pos"].as_f64().unwrap_or(0.0),
             one: d["one"].as_bool().unwrap_or(false),
             manual: d["manual"].as_bool().unwrap_or(false),
-            waiting: d["waiting"].as_bool().unwrap_or(false),
+            waiting: ids(&d["waiting"]).unwrap_or_default(),
             mark: d["mark"].as_u64().unwrap_or(u64::MAX),
             by: d["by"].as_f64().unwrap_or(50.0),
             steps: d["steps"].as_array()?.iter().map(|s| Rec {
@@ -391,9 +391,9 @@ fn settle(st: &mut State, d: &Design) {
 
 /// Parts the user has dragged since: works out the way they went, puts the design's own parts back
 /// and keeps the way as their move. Says how many steps were moved.
-fn take_hand_moves(st: &mut State, picked: &[u64]) -> Res<usize> {
+fn take_hand_moves(st: &mut State) -> Res<usize> {
     let d = Design::read()?;
-    let ids: Vec<u64> = st.steps.iter().flat_map(|s| s.ids.iter().copied()).collect();
+    let ids = st.waiting.clone();
     let mut gone: Vec<(u64, V3)> = vec![];
     let mut back: Vec<(u64, M)> = vec![];
     let mut waiting: Vec<u64> = vec![];
@@ -403,10 +403,8 @@ fn take_hand_moves(st: &mut State, picked: &[u64]) -> Res<usize> {
         let kept = cols_of(&o["transform"]);
         let mut now = kept;
         // A move not captured yet shows only in the part's own properties.
-        if picked.contains(&id) {
-            let p = run("occurrence.properties", json!({"occurrence": id}))?;
-            if let Some(m) = rows_of(&p["placement"]["in_parent"]["matrix"]) { now = m }
-        }
+        let p = run("occurrence.properties", json!({"occurrence": id}))?;
+        if let Some(m) = rows_of(&p["placement"]["in_parent"]["matrix"]) { now = m }
         let differ = |a: &M, b: &M| (0..3).any(|r| (0..4).any(|c| (a[r][c] - b[r][c]).abs() > 1e-5));
         if !differ(&now, &home) { continue }
         if differ(&now, &kept) { waiting.push(id) }
@@ -570,7 +568,7 @@ fn fill(st: &State) -> Res<()> {
     ];
     d.push(Datum { path: "/ctl/by".into(), value: Cell::Number(st.by) });
     d.push(Datum { path: "/ctl/auto".into(), value: Cell::Flag(!st.manual) });
-    let notes: &[&str] = if st.waiting { &["Ready to drag. Now:", "> Press Move/Copy (Model tab).", "> Drag the arrows, press Done.", "> Press Place by hand again."] } else { &[] };
+    let notes: &[&str] = if !st.waiting.is_empty() { &["Ready to drag. Now:", "> Press Move/Copy (Model tab).", "> Drag the arrows, press Done.", "> Press Place by hand again."] } else { &[] };
     for (k, t) in notes.iter().enumerate() {
         d.push(Datum { path: format!("/steps/{k}/id"), value: Cell::Text(format!("x{k}")) });
         d.push(Datum { path: format!("/steps/{k}/part"), value: Cell::Text(t.to_string()) });
@@ -684,18 +682,19 @@ impl exports::craft::plugin::entry::Guest for Plugin {
         let p: Value = serde_json::from_str(&params).or_else(|e| fail(e))?;
         let mut old = State::load()?;
         let mut took = false;
-        // A part dragged while the plugin's view was up was dragged for the view, not for the design.
+        // A part made ready with Place by hand was dragged for the view, not for the design.
         if let Some(o) = &mut old && entry != "pick" {
-            let views = run("explode.list", json!({}))?;
-            let live = views["views"].as_array().into_iter().flatten().any(|v| v["name"] == LIVE && v["id"] == views["shown"]);
-            if live || o.waiting || entry == "use-position" {
-                let sel = highlighted(o)?;
-                let n = take_hand_moves(o, &sel)?;
-took = n > 0;
+            if !o.waiting.is_empty() {
+                let n = take_hand_moves(o)?;
+                took = n > 0;
                 if n > 0 { o.save()? }
+            } else {
+                // Whatever moved since was a change to the design itself: it stays.
+                o.home.clear();
             }
         }
-        if let Some(o) = &mut old && entry != "pick" { o.waiting = false }
+        let placed: Vec<u64> = old.as_ref().filter(|_| took && entry == "use-position").map(|o| o.waiting.clone()).unwrap_or_default();
+        if let Some(o) = &mut old && entry != "pick" { o.waiting.clear() }
         let mut restacked = false;
         let fresh = |scope: u64, old: Option<State>| analyse(scope, old, true);
         let mut st = match entry.as_str() {
@@ -727,9 +726,9 @@ took = n > 0;
             "open" | "use-selection" | "auto-order" | "reset" | "bodies-to-parts" => {}
             // Pressed twice: to get a part ready, and once it has been dragged.
             "use-position" => {
-                st.waiting = !took;
                 if !took {
                     let ids: Vec<u64> = picked(&st, &p)?.iter().flat_map(|&k| st.steps[k].ids.clone()).collect();
+                    st.waiting = ids.clone();
                     show_at(&mut st)?;
                     light(&st, &ids)?;
                     st.save()?;
@@ -949,6 +948,8 @@ if let Some(g) = st.steps[k].group.take() {
         }
         if restacked { restack(&mut st)? }
         show_at(&mut st)?;
+        // Move/Copy lets go of the part: pick it again, so Undo move and the arrows carry on with it.
+        if !placed.is_empty() { light(&st, &placed)?; }
         st.save()?;
         fill(&st)?;
         let axis = ["X", "Y", "Z"][st.axis];

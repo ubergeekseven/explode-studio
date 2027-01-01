@@ -15,7 +15,7 @@ Press **Explode Studio** on the Model or Assemble tab. Only parts can move, so i
 1. On the **Move** tab, turn off **Automatic layout**. Everything goes back together.
 2. Click a part in the model, or its step in the table.
 3. Press an arrow such as **+Z**. Press it again to go further, or another one to turn a corner. Each part keeps its whole path.
-4. Or press **Place by hand**, drag the part with SolidCraft's own **Move/Copy**, and press **Place by hand** again. The plugin works out the path, checking the real shapes for walls in the way, and puts the design's own part back.
+4. Or press **Place by hand**, drag the part with SolidCraft's own **Move/Copy**, and press **Place by hand** again. The plugin works out the path, checking the real shapes for walls in the way, and puts the design's own part back. Press the button before you drag: any other Move/Copy is a real change to the design, and stays.
 5. **Keep still** grounds a part. **Undo move** takes back the last leg. **Reset all** starts over.
 
 **Or let it work out the order**
