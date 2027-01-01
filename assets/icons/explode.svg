@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Explode Studio</title>
+  <path d="M8 46L32 57.5L32 62.5L8 51Z" fill="#b8c3cf"/>
+  <path d="M56 46L32 57.5L32 62.5L56 51Z" fill="#8e9faf"/>
+  <path d="M32 34.5L56 46L32 57.5L8 46Z" fill="#e2e8ef"/>
+  <path d="M27 46A5 2.5 0 0 1 37 46A5 2.5 0 0 1 27 46Z" fill="#34465b"/>
+  <path d="M32 34.5L56 46L56 51L32 62.5L8 51L8 46Z" fill="none" stroke="#34465b" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M8 46L32 57.5L56 46" fill="none" stroke="#34465b" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M8 32L32 43.5L32 48.0L8 36.5Z" fill="#328bd3"/>
+  <path d="M56 32L32 43.5L32 48.0L56 36.5Z" fill="#236ead"/>
+  <path d="M32 20.5L56 32L32 43.5L8 32Z" fill="#b9ddf8"/>
+  <path d="M27 32A5 2.5 0 0 1 37 32A5 2.5 0 0 1 27 32Z" fill="#34465b"/>
+  <path d="M32 20.5L56 32L56 36.5L32 48.0L8 36.5L8 32Z" fill="none" stroke="#34465b" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M8 32L32 43.5L56 32" fill="none" stroke="#34465b" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M28.4 11L35.6 11L35.6 24A3.6 1.8 0 0 1 28.4 24Z" fill="#f1d2af" stroke="#34465b" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M28.6 17.5L35.4 16M28.6 21.5L35.4 20" fill="none" stroke="#a45000" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M20.5 6.2L20.5 11A11.5 4.6 0 0 0 43.5 11L43.5 6.2Z" fill="#c06f00"/>
+  <path d="M20.5 6.2A11.5 4.6 0 0 1 43.5 6.2A11.5 4.6 0 0 1 20.5 6.2Z" fill="#f1d2af"/>
+  <path d="M43.5 6.2A11.5 4.6 0 0 1 20.5 6.2A11.5 4.6 0 0 1 43.5 6.2L43.5 11A11.5 4.6 0 0 1 20.5 11L20.5 6.2" fill="none" stroke="#34465b" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M28 6.2L30 4.6L34 4.6L36 6.2L34 7.8L30 7.8Z" fill="#a45000"/>
+</svg>

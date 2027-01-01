@@ -1,0 +1,729 @@
+{
+  "id": "explode-studio",
+  "name": "Explode Studio",
+  "version": "0.2.0",
+  "description": "Works out how a design goes together, takes it apart step by step, and writes an interactive HTML assembly guide.",
+  "min_host_version": "0.79.0",
+  "capabilities": [
+    "commands@0.2",
+    "ui@0.1",
+    "storage@0.1",
+    "forms@0.1"
+  ],
+  "runtime": {
+    "module": "plugin.wasm",
+    "data_format": 1,
+    "commands": [
+      "storage.get",
+      "storage.set",
+      "selection.get",
+      "component.list",
+      "component.metadata",
+      "component.activate",
+      "component.from_bodies",
+      "occurrence.properties",
+      "joint.list",
+      "explode.create",
+      "explode.show",
+      "explode.list",
+      "explode.delete",
+      "model.mesh"
+    ],
+    "entries": [
+      {
+        "name": "open",
+        "title": "Explode Studio",
+        "description": "Takes the design apart in assembly order and opens the Explode Studio panel, with a Help tab that explains every button. Example: press it on a finished assembly to see how it goes together.",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "ribbon",
+            "name": "Assemble",
+            "label": "Explode Studio"
+          }
+        ],
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "x-solidcraft-dialog": false,
+          "x-solidcraft-icon": "icons/explode.svg"
+        }
+      },
+      {
+        "name": "make-guide",
+        "title": "Make HTML Guide",
+        "description": "Writes an interactive web page that shows how to build the design, step by step, with a print version.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "title": "Title",
+              "maxLength": 120,
+              "description": "The heading of the guide, and the name of its file. Example: Dosing pump. Left empty, the design's name is used."
+            },
+            "intro": {
+              "type": "string",
+              "title": "Introduction",
+              "maxLength": 2000,
+              "description": "Shown before people start, and at the top of the printed version. Example: You need a 2.5 mm hex key and a soldering iron for the inserts."
+            }
+          },
+          "x-solidcraft-icon": "icons/explode.svg",
+          "x-solidcraft-submit-label": "Make guide"
+        }
+      },
+      {
+        "name": "set-words",
+        "title": "Edit Step Text",
+        "description": "Writes the heading and instructions a step shows in the guide.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "step": {
+              "type": "integer",
+              "title": "Step",
+              "minimum": 1,
+              "description": "The step's number in the table."
+            },
+            "title": {
+              "type": "string",
+              "title": "Heading",
+              "maxLength": 160,
+              "description": "One short line. Example: Screw the motor to the rear plate. Left as it is, it follows the parts if you change the order."
+            },
+            "text": {
+              "type": "string",
+              "title": "Instructions",
+              "maxLength": 2000,
+              "description": "Anything to watch out for. Example: Use the 8 mm screws here. Longer ones bottom out before they clamp."
+            }
+          },
+          "required": [
+            "step"
+          ],
+          "x-solidcraft-icon": "icons/explode.svg",
+          "x-solidcraft-submit-label": "Save text"
+        }
+      },
+      {
+        "name": "use-selection",
+        "title": "Use Selection",
+        "description": "Takes apart only the assembly you picked in the view or the Browser. Example: click the rotor, press Use selection, and the pump around it stays put.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        }
+      },
+      {
+        "name": "auto-order",
+        "title": "Auto Order",
+        "description": "Measures the design again and works out the order afresh. Your step text stays with its parts. Example: you added a bracket. Press Auto order and it gets its own step.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        }
+      },
+      {
+        "name": "bodies-to-parts",
+        "title": "Bodies To Parts",
+        "description": "For a component that is several loose bodies: makes each body a part, so it can move. Undo puts them back. Example: an imported STEP file that came in as one component with 12 bodies.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        }
+      },
+      {
+        "name": "together",
+        "title": "Together",
+        "description": "Closes the design up, or opens it fully. Example: press Apart to check that nothing was left out.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        }
+      },
+      {
+        "name": "less",
+        "title": "Closer",
+        "description": "Moves a tenth at a time. With One step at a time on, ◀ puts on the next part and ▶ takes the last one off. Example: turn on One step at a time, press Apart, then press ◀ again and again to watch it being built.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        }
+      },
+      {
+        "name": "more",
+        "title": "Further Apart",
+        "description": "Moves a tenth at a time. With One step at a time on, ◀ puts on the next part and ▶ takes the last one off. Example: turn on One step at a time, press Apart, then press ◀ again and again to watch it being built.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        }
+      },
+      {
+        "name": "apart",
+        "title": "Apart",
+        "description": "Closes the design up, or opens it fully. Example: press Apart to check that nothing was left out.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        }
+      },
+      {
+        "name": "set-pos",
+        "title": "Set Pos",
+        "description": "How far apart the design is now, the gap between parts, and the axis they move along. Example: a tall stack runs off the screen. Set Spacing to 5 mm.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "amount": {
+              "type": "number",
+              "title": "Apart %",
+              "minimum": 0,
+              "maximum": 100
+            }
+          },
+          "additionalProperties": true
+        }
+      },
+      {
+        "name": "set-one",
+        "title": "Set One",
+        "description": "Moves a tenth at a time. With One step at a time on, ◀ puts on the next part and ▶ takes the last one off. Example: turn on One step at a time, press Apart, then press ◀ again and again to watch it being built.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "one": {
+              "type": "boolean",
+              "title": "One step at a time"
+            }
+          },
+          "additionalProperties": true
+        }
+      },
+      {
+        "name": "set-gap",
+        "title": "Set Gap",
+        "description": "How far apart the design is now, the gap between parts, and the axis they move along. Example: a tall stack runs off the screen. Set Spacing to 5 mm.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "gap": {
+              "type": "number",
+              "title": "Spacing",
+              "minimum": 0,
+              "unit": "mm"
+            }
+          },
+          "additionalProperties": true
+        }
+      },
+      {
+        "name": "set-axis",
+        "title": "Set Axis",
+        "description": "How far apart the design is now, the gap between parts, and the axis they move along. Example: a tall stack runs off the screen. Set Spacing to 5 mm.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "axis": {
+              "type": "string",
+              "title": "Direction",
+              "enum": [
+                "X",
+                "Y",
+                "Z"
+              ]
+            }
+          },
+          "additionalProperties": true
+        }
+      },
+      {
+        "name": "earlier",
+        "title": "Earlier",
+        "description": "Moves the picked steps in the build order. Ctrl-click picks several. Example: the seal goes on before the cover. Pick the seal and press Earlier.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        }
+      },
+      {
+        "name": "later",
+        "title": "Later",
+        "description": "Moves the picked steps in the build order. Ctrl-click picks several. Example: the seal goes on before the cover. Pick the seal and press Earlier.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        }
+      },
+      {
+        "name": "join",
+        "title": "Join",
+        "description": "Makes the picked steps move as one. Example: a motor and its shaft drawn as two parts. Pick both, press Join.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        }
+      },
+      {
+        "name": "split",
+        "title": "Split",
+        "description": "Breaks the picked step back up, by kind of part first, then one by one. Example: four screws that go in at different times.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        }
+      },
+      {
+        "name": "words",
+        "title": "Words",
+        "description": "Writes the heading and instructions for the picked step. Double-clicking a step does the same. Example: \"Tighten in a cross pattern. Stop when the gasket just starts to bulge.\"",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        }
+      },
+      {
+        "name": "save-view",
+        "title": "Save View",
+        "description": "Keeps this arrangement in the Browser's Exploded Views, for drawings and animations. Example: save it, then place it on a drawing sheet as an exploded view.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        }
+      },
+      {
+        "name": "guide",
+        "title": "Guide",
+        "description": "Writes one web page with the 3D model, every step and a print version. It opens in any browser, with no internet needed. Example: email the file, or put it on your website for people who print your parts.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        }
+      }
+    ],
+    "ui": {
+      "ui_version": 1,
+      "panels": [
+        {
+          "id": "explode",
+          "title": "Explode Studio",
+          "zones": [
+            "right",
+            "left"
+          ],
+          "initially_visible": false,
+          "default_height": 520,
+          "layout": {
+            "root": 0,
+            "nodes": [
+              {
+                "widget": {
+                  "tabs": [
+                    {
+                      "label": "Explode",
+                      "child": 1
+                    },
+                    {
+                      "label": "Help",
+                      "child": 8
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "group": [
+                    2,
+                    3,
+                    4,
+                    5,
+                    6,
+                    7
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "toolbar": [
+                    {
+                      "label": "Use selection",
+                      "icon": "select",
+                      "entry": "use-selection"
+                    },
+                    {
+                      "label": "Auto order",
+                      "icon": "reorder",
+                      "entry": "auto-order"
+                    },
+                    {
+                      "label": "Bodies to parts",
+                      "icon": "split_body",
+                      "entry": "bodies-to-parts"
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "toolbar": [
+                    {
+                      "label": "Together",
+                      "icon": "component",
+                      "entry": "together"
+                    },
+                    {
+                      "label": "◀",
+                      "icon": null,
+                      "entry": "less"
+                    },
+                    {
+                      "label": "▶",
+                      "icon": null,
+                      "entry": "more"
+                    },
+                    {
+                      "label": "Apart",
+                      "icon": "explode",
+                      "entry": "apart"
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "form": {
+                    "bind": "/ctl",
+                    "fields": [
+                      {
+                        "key": "pos",
+                        "label": "Apart %",
+                        "kind": "number",
+                        "choices": [],
+                        "on_change": "set-pos"
+                      },
+                      {
+                        "key": "one",
+                        "label": "One step at a time",
+                        "kind": "toggle",
+                        "choices": [],
+                        "on_change": "set-one"
+                      },
+                      {
+                        "key": "gap",
+                        "label": "Spacing",
+                        "kind": "length",
+                        "choices": [],
+                        "on_change": "set-gap"
+                      },
+                      {
+                        "key": "axis",
+                        "label": "Direction",
+                        "kind": "choice",
+                        "choices": [
+                          "X",
+                          "Y",
+                          "Z"
+                        ],
+                        "on_change": "set-axis"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "toolbar": [
+                    {
+                      "label": "Earlier",
+                      "icon": null,
+                      "entry": "earlier"
+                    },
+                    {
+                      "label": "Later",
+                      "icon": null,
+                      "entry": "later"
+                    },
+                    {
+                      "label": "Join",
+                      "icon": "combine",
+                      "entry": "join"
+                    },
+                    {
+                      "label": "Split",
+                      "icon": "split_face",
+                      "entry": "split"
+                    },
+                    {
+                      "label": "Edit text",
+                      "icon": null,
+                      "entry": "words"
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/steps",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "n",
+                        "label": "Step",
+                        "unit": null
+                      },
+                      {
+                        "key": "part",
+                        "label": "Part",
+                        "unit": null
+                      },
+                      {
+                        "key": "dist",
+                        "label": "Moves",
+                        "unit": "length"
+                      },
+                      {
+                        "key": "words",
+                        "label": "Your text",
+                        "unit": null
+                      }
+                    ],
+                    "select": "multi",
+                    "on_select": null,
+                    "on_edit": "words"
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "toolbar": [
+                    {
+                      "label": "Save as exploded view",
+                      "icon": "save",
+                      "entry": "save-view"
+                    },
+                    {
+                      "label": "Make HTML guide",
+                      "icon": "web",
+                      "entry": "guide"
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "group": [
+                    9,
+                    10,
+                    11,
+                    12,
+                    13,
+                    14,
+                    15,
+                    16,
+                    17,
+                    18,
+                    19,
+                    20,
+                    21,
+                    22,
+                    23,
+                    24,
+                    25,
+                    26,
+                    27,
+                    28,
+                    29,
+                    30,
+                    31,
+                    32,
+                    33
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "text": "The order runs from the first part you put down to the last one you put on. Screws, nuts and bearings from SolidCraft's library are placed beside the part they seat on."
+                }
+              },
+              {
+                "widget": {
+                  "text": "● Use selection: Takes apart only the assembly you picked in the view or the Browser."
+                }
+              },
+              {
+                "widget": {
+                  "text": "     Example: click the rotor, press Use selection, and the pump around it stays put."
+                }
+              },
+              {
+                "widget": {
+                  "text": "● Auto order: Measures the design again and works out the order afresh. Your step text stays with its parts."
+                }
+              },
+              {
+                "widget": {
+                  "text": "     Example: you added a bracket. Press Auto order and it gets its own step."
+                }
+              },
+              {
+                "widget": {
+                  "text": "● Bodies to parts: For a component that is several loose bodies: makes each body a part, so it can move. Undo puts them back."
+                }
+              },
+              {
+                "widget": {
+                  "text": "     Example: an imported STEP file that came in as one component with 12 bodies."
+                }
+              },
+              {
+                "widget": {
+                  "text": "● Together / Apart: Closes the design up, or opens it fully."
+                }
+              },
+              {
+                "widget": {
+                  "text": "     Example: press Apart to check that nothing was left out."
+                }
+              },
+              {
+                "widget": {
+                  "text": "● ◀  and  ▶: Moves a tenth at a time. With One step at a time on, ◀ puts on the next part and ▶ takes the last one off."
+                }
+              },
+              {
+                "widget": {
+                  "text": "     Example: turn on One step at a time, press Apart, then press ◀ again and again to watch it being built."
+                }
+              },
+              {
+                "widget": {
+                  "text": "● Apart %, Spacing, Direction: How far apart the design is now, the gap between parts, and the axis they move along."
+                }
+              },
+              {
+                "widget": {
+                  "text": "     Example: a tall stack runs off the screen. Set Spacing to 5 mm."
+                }
+              },
+              {
+                "widget": {
+                  "text": "● Earlier / Later: Moves the picked steps in the build order. Ctrl-click picks several."
+                }
+              },
+              {
+                "widget": {
+                  "text": "     Example: the seal goes on before the cover. Pick the seal and press Earlier."
+                }
+              },
+              {
+                "widget": {
+                  "text": "● Join: Makes the picked steps move as one."
+                }
+              },
+              {
+                "widget": {
+                  "text": "     Example: a motor and its shaft drawn as two parts. Pick both, press Join."
+                }
+              },
+              {
+                "widget": {
+                  "text": "● Split: Breaks the picked step back up, by kind of part first, then one by one."
+                }
+              },
+              {
+                "widget": {
+                  "text": "     Example: four screws that go in at different times."
+                }
+              },
+              {
+                "widget": {
+                  "text": "● Edit text: Writes the heading and instructions for the picked step. Double-clicking a step does the same."
+                }
+              },
+              {
+                "widget": {
+                  "text": "     Example: \"Tighten in a cross pattern. Stop when the gasket just starts to bulge.\""
+                }
+              },
+              {
+                "widget": {
+                  "text": "● Save as exploded view: Keeps this arrangement in the Browser's Exploded Views, for drawings and animations."
+                }
+              },
+              {
+                "widget": {
+                  "text": "     Example: save it, then place it on a drawing sheet as an exploded view."
+                }
+              },
+              {
+                "widget": {
+                  "text": "● Make HTML guide: Writes one web page with the 3D model, every step and a print version. It opens in any browser, with no internet needed."
+                }
+              },
+              {
+                "widget": {
+                  "text": "     Example: email the file, or put it on your website for people who print your parts."
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "workspaces": []
+    },
+    "limits": {
+      "fuel": 20000000000,
+      "memory_mib": 64,
+      "deadline_ms": 30000,
+      "host_calls": 256
+    },
+    "permissions": {
+      "files": [
+        {
+          "name": "guides",
+          "read": false,
+          "write": true
+        }
+      ]
+    }
+  },
+  "updates": {
+    "github": "ubergeekseven/explode-studio"
+  }
+}

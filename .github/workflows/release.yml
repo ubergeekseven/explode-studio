@@ -1,0 +1,59 @@
+# Builds, tests and checks the plugin on every push. A pushed tag such as v0.2.0 also publishes a
+# GitHub release with explode-studio.zip, which SolidCraft offers as an update.
+name: Build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+permissions:
+  contents: read
+env:
+  SOLIDCRAFT_VERSION: "0.79.0"
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-tools@1.263.0
+      - name: Test and build
+        run: bash build.sh
+      - name: Get solidcraft-cli
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name="solidcraft-cli-$SOLIDCRAFT_VERSION-linux-x86_64"
+          gh release download "v$SOLIDCRAFT_VERSION" --repo tangency-labs/solidcraft --pattern "$name.tar.gz"
+          tar -xzf "$name.tar.gz" --strip-components=1 "$name/solidcraft-cli"
+      - name: Check
+        run: ./solidcraft-cli plugin check dist/explode-studio
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package
+          path: dist/explode-studio.zip
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+          path: dist
+      - name: Check that the versions agree
+        run: |
+          for f in plugin.json solidcraft-workshop.json; do
+            v=$(jq -r .version "$f")
+            [ "$GITHUB_REF_NAME" = "v$v" ] || { echo "::error::The tag is $GITHUB_REF_NAME but $f says $v."; exit 1; }
+          done
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/explode-studio.zip --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
