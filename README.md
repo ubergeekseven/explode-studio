@@ -9,13 +9,15 @@ A [SolidCraft](https://solidcraft.io) plugin that works out how your design goes
 ## Use
 
 1. Press **Explode Studio** on the Assemble tab. The panel opens with the whole design taken apart.
-2. To take one assembly apart, pick it and press **Use selection**.
+2. To take one assembly apart, pick it and press **Use selection** on the **Setup** tab.
 3. Move it with **Together**, **◀**, **▶** and **Apart**, or type a number in **Apart %**. With **One step at a time** on, each press of ◀ puts on the next part, and ▶ takes the last one off.
-4. Fix the order if you need to. Pick steps in the table (Ctrl-click for several), then press **Earlier**, **Later**, **Join** or **Split**.
+4. Fix the order if you need to. Click steps in the table to pick them, and click again to let go. Then press **Earlier**, **Later**, **Join** or **Split**.
 5. Double-click a step to write its heading and instructions.
-6. Press **Save as exploded view** to keep the arrangement for drawings and animations, or **Make HTML guide** to write the web page.
+6. On the **Save** tab, press **Save exploded view** to keep the arrangement for drawings and animations, or **Make HTML guide** to write the web page.
 
-The **Help** tab in the panel explains every button, with an example for each.
+The **Help** tab explains every button, with an example for each.
+
+![The panel beside a pump taken apart](docs/images/panel.png)
 
 After changing the design, press **Auto order** to measure it again. It also resets the order. The text you wrote stays with its parts.
 
@@ -65,6 +67,7 @@ Download `explode-studio.zip` from the [latest release](https://github.com/uberg
 
 - It moves along one direction at a time. A screw from the side moves with the others along that direction.
 - The position in SolidCraft is set with buttons and a number, not a slider: SolidCraft 0.79 doesn't run a plugin panel that has one. The HTML guide has a slider.
+- The Help tab's lines are wrapped for the panel's usual width, because SolidCraft scrolls tables but not wrapped text.
 - Each move is an Undo step.
 - About 200 different components at most, because SolidCraft limits a plugin to 256 calls a run.
 
@@ -77,7 +80,8 @@ Download `explode-studio.zip` from the [latest release](https://github.com/uberg
 | `src/order.rs` | Finds the order and distances. No SolidCraft calls, so it runs in plain tests |
 | `src/panel.rs` | The panel's buttons and everything that talks to SolidCraft |
 | `src/guide.rs`, `src/viewer.html` | The HTML guide |
-| `plugin.json` | The manifest, the panel's layout and all its help text |
+| `plugin.json` | The manifest and the panel's layout |
+| `help.txt` | The Help tab's text |
 
 To release, set the same version in `plugin.json`, `Cargo.toml` and `solidcraft-workshop.json`, then push a tag such as `v0.2.0`. GitHub builds the zip and publishes the release.
 

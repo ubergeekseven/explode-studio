@@ -1,0 +1,62 @@
+## Move
+Together and Apart
+Closes the design up, or opens it fully.
+Example: press Apart to check that nothing was left out.
+
+◀ and ▶
+Moves a tenth at a time. With One step at a time on, ◀ puts on the next part and ▶ takes the last one off.
+Example: turn on One step at a time, press Apart, then press ◀ again and again to watch it being built.
+
+Apart %
+How far apart the design is now. Type a number to go straight there.
+Example: 50 is halfway.
+
+## Order
+How the order works
+Step 1 is the first part you put down. Screws, nuts and bearings from SolidCraft's library go beside the part they seat on.
+
+Earlier and Later
+Moves the picked steps in the build order. Click a step to pick it, and click it again to let go. You can pick several.
+Example: the seal goes on before the cover. Pick the seal and press Earlier.
+
+Join
+Makes the picked steps move as one.
+Example: a motor and its shaft drawn as two parts. Pick both, press Join.
+
+Split
+Breaks the picked step back up, by kind of part first, then one by one.
+Example: four screws that go in at different times.
+
+Edit text
+Writes the heading and instructions for the picked step. Double-clicking a step does the same. Steps with your own text start with *.
+Example: "Tighten in a cross pattern. Stop when the gasket just starts to bulge."
+
+## Setup
+Use selection
+Takes apart only the assembly you picked in the view or the Browser.
+Example: click the rotor, press Use selection, and the pump around it stays put.
+
+Auto order
+Measures the design again and works out the order afresh. Your step text stays with its parts.
+Example: you added a bracket. Press Auto order and it gets its own step.
+
+Bodies to parts
+For a component that is several loose bodies. Makes each body a part, so it can move. Undo puts them back.
+Example: an imported STEP file that came in as one component with 12 bodies.
+
+Spacing
+The gap left between parts.
+Example: a tall stack runs off the screen. Set it to 5 mm.
+
+Direction
+The axis the parts move along.
+Example: a motor lying on its side comes apart along X.
+
+## Save
+Save exploded view
+Keeps this arrangement in the Browser's Exploded Views, for drawings and animations.
+Example: save it, then place it on a drawing sheet.
+
+Make HTML guide
+Writes one web page with the 3D model, every step and a print version. It opens in any browser, with no internet needed.
+Example: email the file, or put it on your website for people who print your parts.

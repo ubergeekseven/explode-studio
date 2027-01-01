@@ -1,7 +1,7 @@
 {
   "id": "explode-studio",
   "name": "Explode Studio",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Works out how a design goes together, takes it apart step by step, and writes an interactive HTML assembly guide.",
   "min_host_version": "0.79.0",
   "capabilities": [
@@ -44,6 +44,7 @@
         ],
         "input_schema": {
           "type": "object",
+          "title": "Explode Studio",
           "properties": {},
           "x-solidcraft-dialog": false,
           "x-solidcraft-icon": "icons/explode.svg"
@@ -56,6 +57,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
+          "title": "Make HTML Guide",
           "properties": {
             "title": {
               "type": "string",
@@ -71,8 +73,11 @@
             }
           },
           "x-solidcraft-icon": "icons/explode.svg",
-          "x-solidcraft-submit-label": "Make guide"
-        }
+          "x-solidcraft-submit-label": "Make guide",
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-preview": false
+        },
+        "model_group": false
       },
       {
         "name": "set-words",
@@ -81,6 +86,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
+          "title": "Edit Step Text",
           "properties": {
             "step": {
               "type": "integer",
@@ -105,8 +111,11 @@
             "step"
           ],
           "x-solidcraft-icon": "icons/explode.svg",
-          "x-solidcraft-submit-label": "Save text"
-        }
+          "x-solidcraft-submit-label": "Save text",
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-preview": false
+        },
+        "model_group": false
       },
       {
         "name": "use-selection",
@@ -115,6 +124,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
+          "title": "Use Selection",
           "properties": {},
           "additionalProperties": true
         }
@@ -126,6 +136,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
+          "title": "Auto Order",
           "properties": {},
           "additionalProperties": true
         }
@@ -137,6 +148,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
+          "title": "Bodies To Parts",
           "properties": {},
           "additionalProperties": true
         }
@@ -148,6 +160,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
+          "title": "Together",
           "properties": {},
           "additionalProperties": true
         }
@@ -159,6 +172,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
+          "title": "Closer",
           "properties": {},
           "additionalProperties": true
         }
@@ -170,6 +184,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
+          "title": "Further Apart",
           "properties": {},
           "additionalProperties": true
         }
@@ -181,6 +196,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
+          "title": "Apart",
           "properties": {},
           "additionalProperties": true
         }
@@ -192,6 +208,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
+          "title": "Set Pos",
           "properties": {
             "amount": {
               "type": "number",
@@ -210,6 +227,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
+          "title": "Set One",
           "properties": {
             "one": {
               "type": "boolean",
@@ -226,6 +244,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
+          "title": "Set Gap",
           "properties": {
             "gap": {
               "type": "number",
@@ -244,6 +263,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
+          "title": "Set Axis",
           "properties": {
             "axis": {
               "type": "string",
@@ -261,10 +281,11 @@
       {
         "name": "earlier",
         "title": "Earlier",
-        "description": "Moves the picked steps in the build order. Ctrl-click picks several. Example: the seal goes on before the cover. Pick the seal and press Earlier.",
+        "description": "Moves the picked steps in the build order. Click a step to pick it. Example: the seal goes on before the cover. Pick the seal and press Earlier.",
         "effect": "edit",
         "input_schema": {
           "type": "object",
+          "title": "Earlier",
           "properties": {},
           "additionalProperties": true
         }
@@ -272,10 +293,11 @@
       {
         "name": "later",
         "title": "Later",
-        "description": "Moves the picked steps in the build order. Ctrl-click picks several. Example: the seal goes on before the cover. Pick the seal and press Earlier.",
+        "description": "Moves the picked steps in the build order. Click a step to pick it. Example: the seal goes on before the cover. Pick the seal and press Earlier.",
         "effect": "edit",
         "input_schema": {
           "type": "object",
+          "title": "Later",
           "properties": {},
           "additionalProperties": true
         }
@@ -287,6 +309,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
+          "title": "Join",
           "properties": {},
           "additionalProperties": true
         }
@@ -298,6 +321,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
+          "title": "Split",
           "properties": {},
           "additionalProperties": true
         }
@@ -309,6 +333,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
+          "title": "Words",
           "properties": {},
           "additionalProperties": true
         }
@@ -320,6 +345,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
+          "title": "Save View",
           "properties": {},
           "additionalProperties": true
         }
@@ -331,6 +357,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
+          "title": "Guide",
           "properties": {},
           "additionalProperties": true
         }
@@ -359,8 +386,16 @@
                       "child": 1
                     },
                     {
+                      "label": "Setup",
+                      "child": 7
+                    },
+                    {
+                      "label": "Save",
+                      "child": 11
+                    },
+                    {
                       "label": "Help",
-                      "child": 8
+                      "child": 14
                     }
                   ]
                 }
@@ -372,29 +407,7 @@
                     3,
                     4,
                     5,
-                    6,
-                    7
-                  ]
-                }
-              },
-              {
-                "widget": {
-                  "toolbar": [
-                    {
-                      "label": "Use selection",
-                      "icon": "select",
-                      "entry": "use-selection"
-                    },
-                    {
-                      "label": "Auto order",
-                      "icon": "reorder",
-                      "entry": "auto-order"
-                    },
-                    {
-                      "label": "Bodies to parts",
-                      "icon": "split_body",
-                      "entry": "bodies-to-parts"
-                    }
+                    6
                   ]
                 }
               },
@@ -442,7 +455,107 @@
                         "kind": "toggle",
                         "choices": [],
                         "on_change": "set-one"
-                      },
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "toolbar": [
+                    {
+                      "label": "Earlier",
+                      "icon": null,
+                      "entry": "earlier"
+                    },
+                    {
+                      "label": "Later",
+                      "icon": null,
+                      "entry": "later"
+                    },
+                    {
+                      "label": "Edit text",
+                      "icon": null,
+                      "entry": "words"
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "toolbar": [
+                    {
+                      "label": "Join",
+                      "icon": "combine",
+                      "entry": "join"
+                    },
+                    {
+                      "label": "Split",
+                      "icon": "split_face",
+                      "entry": "split"
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/steps",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "part",
+                        "label": "Steps, first to last",
+                        "unit": null
+                      }
+                    ],
+                    "select": "multi",
+                    "on_select": null,
+                    "on_edit": "words"
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "group": [
+                    8,
+                    9,
+                    10
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "toolbar": [
+                    {
+                      "label": "Use selection",
+                      "icon": "select",
+                      "entry": "use-selection"
+                    },
+                    {
+                      "label": "Auto order",
+                      "icon": "reorder",
+                      "entry": "auto-order"
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "toolbar": [
+                    {
+                      "label": "Bodies to parts",
+                      "icon": "split_body",
+                      "entry": "bodies-to-parts"
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "form": {
+                    "bind": "/ctl",
+                    "fields": [
                       {
                         "key": "gap",
                         "label": "Spacing",
@@ -467,76 +580,26 @@
               },
               {
                 "widget": {
+                  "group": [
+                    12,
+                    13
+                  ]
+                }
+              },
+              {
+                "widget": {
                   "toolbar": [
                     {
-                      "label": "Earlier",
-                      "icon": null,
-                      "entry": "earlier"
-                    },
-                    {
-                      "label": "Later",
-                      "icon": null,
-                      "entry": "later"
-                    },
-                    {
-                      "label": "Join",
-                      "icon": "combine",
-                      "entry": "join"
-                    },
-                    {
-                      "label": "Split",
-                      "icon": "split_face",
-                      "entry": "split"
-                    },
-                    {
-                      "label": "Edit text",
-                      "icon": null,
-                      "entry": "words"
+                      "label": "Save exploded view",
+                      "icon": "save",
+                      "entry": "save-view"
                     }
                   ]
                 }
               },
               {
                 "widget": {
-                  "table": {
-                    "bind": "/steps",
-                    "row_id": "id",
-                    "columns": [
-                      {
-                        "key": "n",
-                        "label": "Step",
-                        "unit": null
-                      },
-                      {
-                        "key": "part",
-                        "label": "Part",
-                        "unit": null
-                      },
-                      {
-                        "key": "dist",
-                        "label": "Moves",
-                        "unit": "length"
-                      },
-                      {
-                        "key": "words",
-                        "label": "Your text",
-                        "unit": null
-                      }
-                    ],
-                    "select": "multi",
-                    "on_select": null,
-                    "on_edit": "words"
-                  }
-                }
-              },
-              {
-                "widget": {
                   "toolbar": [
-                    {
-                      "label": "Save as exploded view",
-                      "icon": "save",
-                      "entry": "save-view"
-                    },
                     {
                       "label": "Make HTML guide",
                       "icon": "web",
@@ -547,158 +610,96 @@
               },
               {
                 "widget": {
-                  "group": [
-                    9,
-                    10,
-                    11,
-                    12,
-                    13,
-                    14,
-                    15,
-                    16,
-                    17,
-                    18,
-                    19,
-                    20,
-                    21,
-                    22,
-                    23,
-                    24,
-                    25,
-                    26,
-                    27,
-                    28,
-                    29,
-                    30,
-                    31,
-                    32,
-                    33
+                  "tabs": [
+                    {
+                      "label": "Move",
+                      "child": 15
+                    },
+                    {
+                      "label": "Order",
+                      "child": 16
+                    },
+                    {
+                      "label": "Setup",
+                      "child": 17
+                    },
+                    {
+                      "label": "Save",
+                      "child": 18
+                    }
                   ]
                 }
               },
               {
                 "widget": {
-                  "text": "The order runs from the first part you put down to the last one you put on. Screws, nuts and bearings from SolidCraft's library are placed beside the part they seat on."
+                  "table": {
+                    "bind": "/help0",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "t",
+                        "label": "Taking it apart",
+                        "unit": null
+                      }
+                    ],
+                    "select": "none",
+                    "on_select": null,
+                    "on_edit": null
+                  }
                 }
               },
               {
                 "widget": {
-                  "text": "● Use selection: Takes apart only the assembly you picked in the view or the Browser."
+                  "table": {
+                    "bind": "/help1",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "t",
+                        "label": "The order of the steps",
+                        "unit": null
+                      }
+                    ],
+                    "select": "none",
+                    "on_select": null,
+                    "on_edit": null
+                  }
                 }
               },
               {
                 "widget": {
-                  "text": "     Example: click the rotor, press Use selection, and the pump around it stays put."
+                  "table": {
+                    "bind": "/help2",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "t",
+                        "label": "Setting it up",
+                        "unit": null
+                      }
+                    ],
+                    "select": "none",
+                    "on_select": null,
+                    "on_edit": null
+                  }
                 }
               },
               {
                 "widget": {
-                  "text": "● Auto order: Measures the design again and works out the order afresh. Your step text stays with its parts."
-                }
-              },
-              {
-                "widget": {
-                  "text": "     Example: you added a bracket. Press Auto order and it gets its own step."
-                }
-              },
-              {
-                "widget": {
-                  "text": "● Bodies to parts: For a component that is several loose bodies: makes each body a part, so it can move. Undo puts them back."
-                }
-              },
-              {
-                "widget": {
-                  "text": "     Example: an imported STEP file that came in as one component with 12 bodies."
-                }
-              },
-              {
-                "widget": {
-                  "text": "● Together / Apart: Closes the design up, or opens it fully."
-                }
-              },
-              {
-                "widget": {
-                  "text": "     Example: press Apart to check that nothing was left out."
-                }
-              },
-              {
-                "widget": {
-                  "text": "● ◀  and  ▶: Moves a tenth at a time. With One step at a time on, ◀ puts on the next part and ▶ takes the last one off."
-                }
-              },
-              {
-                "widget": {
-                  "text": "     Example: turn on One step at a time, press Apart, then press ◀ again and again to watch it being built."
-                }
-              },
-              {
-                "widget": {
-                  "text": "● Apart %, Spacing, Direction: How far apart the design is now, the gap between parts, and the axis they move along."
-                }
-              },
-              {
-                "widget": {
-                  "text": "     Example: a tall stack runs off the screen. Set Spacing to 5 mm."
-                }
-              },
-              {
-                "widget": {
-                  "text": "● Earlier / Later: Moves the picked steps in the build order. Ctrl-click picks several."
-                }
-              },
-              {
-                "widget": {
-                  "text": "     Example: the seal goes on before the cover. Pick the seal and press Earlier."
-                }
-              },
-              {
-                "widget": {
-                  "text": "● Join: Makes the picked steps move as one."
-                }
-              },
-              {
-                "widget": {
-                  "text": "     Example: a motor and its shaft drawn as two parts. Pick both, press Join."
-                }
-              },
-              {
-                "widget": {
-                  "text": "● Split: Breaks the picked step back up, by kind of part first, then one by one."
-                }
-              },
-              {
-                "widget": {
-                  "text": "     Example: four screws that go in at different times."
-                }
-              },
-              {
-                "widget": {
-                  "text": "● Edit text: Writes the heading and instructions for the picked step. Double-clicking a step does the same."
-                }
-              },
-              {
-                "widget": {
-                  "text": "     Example: \"Tighten in a cross pattern. Stop when the gasket just starts to bulge.\""
-                }
-              },
-              {
-                "widget": {
-                  "text": "● Save as exploded view: Keeps this arrangement in the Browser's Exploded Views, for drawings and animations."
-                }
-              },
-              {
-                "widget": {
-                  "text": "     Example: save it, then place it on a drawing sheet as an exploded view."
-                }
-              },
-              {
-                "widget": {
-                  "text": "● Make HTML guide: Writes one web page with the 3D model, every step and a print version. It opens in any browser, with no internet needed."
-                }
-              },
-              {
-                "widget": {
-                  "text": "     Example: email the file, or put it on your website for people who print your parts."
+                  "table": {
+                    "bind": "/help3",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "t",
+                        "label": "Saving and sharing",
+                        "unit": null
+                      }
+                    ],
+                    "select": "none",
+                    "on_select": null,
+                    "on_edit": null
+                  }
                 }
               }
             ]

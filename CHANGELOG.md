@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1
+
+- The Help tab scrolls, in four short sections.
+- The panel fits its usual width. Setup and Save have tabs of their own, and the step list shows full part names.
+- The step text dialog has a proper title, its fields are in order, and the design stays apart behind it.
+- Only Explode Studio has a button in the Plugins group.
+
 ## 0.2.0
 
 - Make HTML guide: one interactive web page with the 3D model, every step and a print version.

@@ -217,6 +217,39 @@ pub fn title(parts: &[Part], steps: &[Step], k: usize, into: Option<usize>, ax: 
     }
 }
 
+/// The help text as the lines of each tab, each with its indent. A tab starts with `## `. Its
+/// topics are a name, then sentences, with an empty line between topics. Sentences wrap at `width`.
+pub fn help_rows(source: &str, width: usize) -> Vec<Vec<(i64, String)>> {
+    let mut tabs: Vec<Vec<(i64, String)>> = vec![];
+    let mut name = true;
+    for line in source.lines().map(str::trim) {
+        if line.starts_with("## ") {
+            tabs.push(vec![]);
+            name = true;
+            continue;
+        }
+        let Some(rows) = tabs.last_mut() else { continue };
+        if line.is_empty() {
+            name = true;
+            continue;
+        }
+        if std::mem::take(&mut name) {
+            rows.push((0, line.to_string()));
+            continue;
+        }
+        let mut row = String::new();
+        for word in line.split_whitespace() {
+            if !row.is_empty() && row.chars().count() + 1 + word.chars().count() > width {
+                rows.push((1, std::mem::take(&mut row)));
+            }
+            if !row.is_empty() { row.push(' '); }
+            row.push_str(word);
+        }
+        rows.push((1, row));
+    }
+    tabs
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -235,6 +268,16 @@ mod tests {
         s.iter().map(|s| { let mut n: Vec<&str> = s.parts.iter().map(|&i| p[i].name.as_str()).collect(); n.dedup(); format!("{} x{}", n.join(" + "), s.parts.len()) }).collect()
     }
 
+    #[test]
+    fn help_fits_the_panel_and_loses_no_words() {
+        let source = include_str!("../help.txt");
+        let tabs = super::help_rows(source, 32);
+        assert_eq!(tabs.len(), 4);
+        assert!(tabs.iter().flatten().all(|(_, t)| t.chars().count() <= 32), "a line is too long");
+        let words = |t: &str| t.split_whitespace().map(String::from).collect::<Vec<_>>();
+        let text: String = source.lines().filter(|l| !l.starts_with("## ")).map(|l| format!("{l}\n")).collect();
+        assert_eq!(tabs.iter().flatten().flat_map(|(_, t)| words(t)).collect::<Vec<_>>(), words(&text));
+    }
     #[test]
     fn pump_order() {
         let p = pump();

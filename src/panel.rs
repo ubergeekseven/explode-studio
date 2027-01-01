@@ -300,6 +300,8 @@ fn restack(st: &mut State) -> Res<()> {
     Ok(())
 }
 
+/// Characters in a line of the Help tab.
+const HELP_WIDTH: usize = 32;
 fn fill(st: &State) -> Res<()> {
     let mut d = vec![
         Datum { path: "/ctl/axis".into(), value: Cell::Text(["X", "Y", "Z"][st.axis].into()) },
@@ -310,14 +312,27 @@ fn fill(st: &State) -> Res<()> {
     for (k, s) in st.steps.iter().enumerate() {
         let mut put = |key: &str, value: Cell| d.push(Datum { path: format!("/steps/{k}/{key}"), value });
         put("id", Cell::Text(format!("s{k}")));
-        put("n", Cell::Integer(k as i64 + 1));
-        put("part", Cell::Text(s.label.clone()));
-        put("words", Cell::Text(if s.title.is_empty() && s.text.is_empty() { String::new() } else if s.title.is_empty() { s.text.lines().next().unwrap_or("").into() } else { s.title.clone() }));
-        put("dist", Cell::Number((s.dist * 10.0).round() / 10.0));
+        let own = if s.title.is_empty() && s.text.is_empty() { "" } else { "* " };
+        put("part", Cell::Text(format!("{own}{}. {}", k + 1, s.label)));
     }
+    d.extend(help());
     ui::clear_data(PANEL)?;
     ui::set_data(PANEL, &d)?;
     ui::show_panel(PANEL, true)
+}
+
+/// The Help tab, one table row per line. SolidCraft scrolls tables but not text, and a row is a
+/// single line, so the text is wrapped here to fit a panel at its usual width.
+fn help() -> Vec<Datum> {
+    let mut d = vec![];
+    for (tab, rows) in crate::order::help_rows(include_str!("../help.txt"), HELP_WIDTH).into_iter().enumerate() {
+        for (k, (indent, text)) in rows.into_iter().enumerate() {
+            d.push(Datum { path: format!("/help{tab}/{k}/id"), value: Cell::Text(format!("h{k}")) });
+            d.push(Datum { path: format!("/help{tab}/{k}/t"), value: Cell::Text(text) });
+            d.push(Datum { path: format!("/help{tab}/{k}/indent"), value: Cell::Integer(indent) });
+        }
+    }
+    d
 }
 
 /// The plain instruction for each step, for the ones the user hasn't put into words.
@@ -409,7 +424,7 @@ impl exports::craft::plugin::entry::Guest for Plugin {
             }
             "join" => {
                 let r = rows(&p, st.steps.len())?;
-                if r.len() < 2 { return fail("Pick two or more steps to join (Ctrl-click).") }
+                if r.len() < 2 { return fail("Click two or more steps to pick them, then press Join.") }
                 for &k in r[1..].iter().rev() { let s = st.steps.remove(k); st.steps[r[0]].ids.extend(s.ids); }
                 restacked = true;
             }
@@ -436,8 +451,15 @@ impl exports::craft::plugin::entry::Guest for Plugin {
             "words" => {
                 let k = rows(&p, st.steps.len())?[0];
                 let s = &st.steps[k];
-                let title = if s.title.is_empty() { titles(&st)?.swap_remove(k) } else { s.title.clone() };
-                craft::plugin::forms::open("set-words", &json!({"step": k + 1, "title": title, "text": s.text}).to_string())?;
+                let (own, text) = (s.title.clone(), s.text.clone());
+                let title = if own.is_empty() {
+                    let auto = titles(&st)?.swap_remove(k);
+                    // Measuring put the design together: take it apart again behind the dialog.
+                    show_at(&mut st)?;
+                    st.save()?;
+                    auto
+                } else { own };
+                craft::plugin::forms::open("set-words", &json!({"step": k + 1, "title": title, "text": text}).to_string())?;
                 return Ok("{}".into());
             }
             "set-words" => {
@@ -501,7 +523,7 @@ impl exports::craft::plugin::ui_provider::Guest for Plugin {
                     key: t(&f["key"]), label: t(&f["label"]), choices: list(&f["choices"]).iter().map(t).collect(), on_change: o(&f["on_change"]),
                     kind: match f["kind"].as_str() { Some("length") => FieldKind::Length, Some("toggle") => FieldKind::Toggle, Some("choice") => FieldKind::Choice, _ => FieldKind::Number },
                 }).collect() }),
-                "table" => Widget::Table(TableSpec { bind: t(&w["bind"]), row_id: t(&w["row_id"]), select: SelectionMode::Multi, on_select: o(&w["on_select"]), on_edit: o(&w["on_edit"]),
+                "table" => Widget::Table(TableSpec { bind: t(&w["bind"]), row_id: t(&w["row_id"]), select: if w["select"] == "none" { SelectionMode::None } else { SelectionMode::Multi }, on_select: o(&w["on_select"]), on_edit: o(&w["on_edit"]),
                     columns: list(&w["columns"]).iter().map(|c| Column { key: t(&c["key"]), label: t(&c["label"]), unit: o(&c["unit"]) }).collect() }),
                 _ => Widget::Text(t(w)),
             } }
