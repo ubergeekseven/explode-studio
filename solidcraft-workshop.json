@@ -3,7 +3,7 @@
   "id": "explode-studio",
   "name": "Explode Studio",
   "kind": "plugin",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "licence": "MIT",
   "min_app_version": "0.79.0",
   "summary": "Works out how your design goes together, takes it apart step by step, and writes an interactive HTML assembly guide.",
@@ -19,13 +19,16 @@
   ],
   "permissions": [
     "files:write",
+    "commands:browser",
     "commands:component",
     "commands:explode",
     "commands:joint",
     "commands:model",
     "commands:occurrence",
+    "commands:select",
     "commands:selection",
-    "commands:storage"
+    "commands:storage",
+    "commands:timeline"
   ],
   "files": [
     {

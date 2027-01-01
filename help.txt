@@ -1,62 +1,80 @@
+## Start
+Move it yourself
+1. Open the Move tab and turn off Automatic layout.
+2. Click a part in the model, like the lid.
+3. Press +Z, +X or any arrow to move it. Press more to go further, or in a new direction.
+4. Do the next part. Each part remembers its whole path.
+5. On the Play tab, press Together and then ▶ to watch it.
+
+Or let it work it out
+Press Reset all. Every part moves apart in build order, along one direction. Then change only the parts you want to.
+
+If parts won't move
+Loose bodies can't move, only parts can. On the Setup tab, press Bodies to parts.
+
+Made a mistake?
+Undo move takes back the last move of the picked part. Press it again for the one before. Reset all starts over. Ctrl+Z works too.
+
+What the buttons act on
+The parts lit up in the model. Clicking a step lights up its parts. Hold Ctrl in the model to pick several.
+
 ## Move
-Together and Apart
-Closes the design up, or opens it fully.
-Example: press Apart to check that nothing was left out.
+Arrows and Move by
+Each press moves the picked parts by that much. Different directions become separate legs, in order.
+Example: +Z twice, then +X. The board goes up out of the case, then across.
 
-◀ and ▶
-Moves a tenth at a time. With One step at a time on, ◀ puts on the next part and ▶ takes the last one off.
-Example: turn on One step at a time, press Apart, then press ◀ again and again to watch it being built.
+Place by hand
+Places a part by dragging it:
+1. Pick the part and press Place by hand.
+2. Press Move/Copy on the Model tab, drag the arrows, and press Done.
+3. Press Place by hand again.
+It works out the path, and puts the real part back where it was. Turning a part is ignored.
+Example: drag a board to the bench beside the case. It will lift out first, then go across.
 
-Apart %
-How far apart the design is now. Type a number to go straight there.
-Example: 50 is halfway.
+Keep still
+Grounds the picked parts while the rest moves. Press again to let go.
+Example: the case, while its lid and boards come out.
+
+Automatic layout
+On: every part you haven't moved yourself goes where the plugin puts it. Off: only what you move will move.
 
 ## Order
-How the order works
-Step 1 is the first part you put down. Screws, nuts and bearings from SolidCraft's library go beside the part they seat on.
+Play one step at a time
+On the Play tab, turn on One step at a time. ▶ takes the last step off and ◀ puts it back.
 
 Earlier and Later
-Moves the picked steps in the build order. Click a step to pick it, and click it again to let go. You can pick several.
+Moves the picked steps in the build order. Step 1 is the first part you put down.
 Example: the seal goes on before the cover. Pick the seal and press Earlier.
 
-Join
-Makes the picked steps move as one.
-Example: a motor and its shaft drawn as two parts. Pick both, press Join.
+Join and Split
+Join makes the picked steps move as one. Split breaks a step or a group back up.
+Example: a motor and its shaft drawn as two parts.
 
-Split
-Breaks the picked step back up, by kind of part first, then one by one.
-Example: four screws that go in at different times.
+Group
+Like Join, but the group can also be opened and taken apart on its own.
+Example: a roller with its bearings and cap. In the guide it gets its own section.
+
+Open / Back
+Opens the picked group, to work on it alone. Press it again to go back to the whole design.
+
+## More
+Use selection
+Takes apart only the assembly you picked.
+
+Auto order
+Works out the order afresh. Your own moves, groups and text stay.
+
+Bodies to parts
+Makes each loose body a part, so it can move. Undo puts them back.
+
+Spacing and Direction
+The gap and the axis of the automatic layout.
 
 Edit text
 Writes the heading and instructions for the picked step. Double-clicking a step does the same. Steps with your own text start with *.
-Example: "Tighten in a cross pattern. Stop when the gasket just starts to bulge."
 
-## Setup
-Use selection
-Takes apart only the assembly you picked in the view or the Browser.
-Example: click the rotor, press Use selection, and the pump around it stays put.
-
-Auto order
-Measures the design again and works out the order afresh. Your step text stays with its parts.
-Example: you added a bracket. Press Auto order and it gets its own step.
-
-Bodies to parts
-For a component that is several loose bodies. Makes each body a part, so it can move. Undo puts them back.
-Example: an imported STEP file that came in as one component with 12 bodies.
-
-Spacing
-The gap left between parts.
-Example: a tall stack runs off the screen. Set it to 5 mm.
-
-Direction
-The axis the parts move along.
-Example: a motor lying on its side comes apart along X.
-
-## Save
 Save exploded view
-Keeps this arrangement in the Browser's Exploded Views, for drawings and animations.
-Example: save it, then place it on a drawing sheet.
+Keeps this arrangement for drawings. SolidCraft stores only where each part ends up, so a path with corners becomes a straight line there.
 
 Make HTML guide
-Writes one web page with the 3D model, every step and a print version. It opens in any browser, with no internet needed.
-Example: email the file, or put it on your website for people who print your parts.
+Writes one web page with the 3D model, every step and its full path, and a print version.

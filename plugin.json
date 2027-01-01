@@ -1,7 +1,7 @@
 {
   "id": "explode-studio",
   "name": "Explode Studio",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Works out how a design goes together, takes it apart step by step, and writes an interactive HTML assembly guide.",
   "min_host_version": "0.79.0",
   "capabilities": [
@@ -27,7 +27,12 @@
       "explode.show",
       "explode.list",
       "explode.delete",
-      "model.mesh"
+      "model.mesh",
+      "select.set",
+      "component.revert_position",
+      "occurrence.move",
+      "browser.find",
+      "timeline.delete"
     ],
     "entries": [
       {
@@ -202,83 +207,6 @@
         }
       },
       {
-        "name": "set-pos",
-        "title": "Set Pos",
-        "description": "How far apart the design is now, the gap between parts, and the axis they move along. Example: a tall stack runs off the screen. Set Spacing to 5 mm.",
-        "effect": "edit",
-        "input_schema": {
-          "type": "object",
-          "title": "Set Pos",
-          "properties": {
-            "amount": {
-              "type": "number",
-              "title": "Apart %",
-              "minimum": 0,
-              "maximum": 100
-            }
-          },
-          "additionalProperties": true
-        }
-      },
-      {
-        "name": "set-one",
-        "title": "Set One",
-        "description": "Moves a tenth at a time. With One step at a time on, ◀ puts on the next part and ▶ takes the last one off. Example: turn on One step at a time, press Apart, then press ◀ again and again to watch it being built.",
-        "effect": "edit",
-        "input_schema": {
-          "type": "object",
-          "title": "Set One",
-          "properties": {
-            "one": {
-              "type": "boolean",
-              "title": "One step at a time"
-            }
-          },
-          "additionalProperties": true
-        }
-      },
-      {
-        "name": "set-gap",
-        "title": "Set Gap",
-        "description": "How far apart the design is now, the gap between parts, and the axis they move along. Example: a tall stack runs off the screen. Set Spacing to 5 mm.",
-        "effect": "edit",
-        "input_schema": {
-          "type": "object",
-          "title": "Set Gap",
-          "properties": {
-            "gap": {
-              "type": "number",
-              "title": "Spacing",
-              "minimum": 0,
-              "unit": "mm"
-            }
-          },
-          "additionalProperties": true
-        }
-      },
-      {
-        "name": "set-axis",
-        "title": "Set Axis",
-        "description": "How far apart the design is now, the gap between parts, and the axis they move along. Example: a tall stack runs off the screen. Set Spacing to 5 mm.",
-        "effect": "edit",
-        "input_schema": {
-          "type": "object",
-          "title": "Set Axis",
-          "properties": {
-            "axis": {
-              "type": "string",
-              "title": "Direction",
-              "enum": [
-                "X",
-                "Y",
-                "Z"
-              ]
-            }
-          },
-          "additionalProperties": true
-        }
-      },
-      {
         "name": "earlier",
         "title": "Earlier",
         "description": "Moves the picked steps in the build order. Click a step to pick it. Example: the seal goes on before the cover. Pick the seal and press Earlier.",
@@ -361,6 +289,206 @@
           "properties": {},
           "additionalProperties": true
         }
+      },
+      {
+        "name": "reset",
+        "title": "Reset All",
+        "description": "Starts over: automatic order, nothing joined, grouped, held still or moved by hand. The text you wrote stays. Example: a few moves went wrong and you want a clean start.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Reset All",
+          "properties": {},
+          "additionalProperties": true
+        }
+      },
+      {
+        "name": "use-position",
+        "title": "Place by Hand",
+        "description": "Press it, drag the picked part with Move/Copy, and press it again. The way it went becomes its move, and the design's own part goes back. Example: lift a board out of its case and drop it beside it.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Place by Hand",
+          "properties": {},
+          "additionalProperties": true
+        }
+      },
+      {
+        "name": "undo-move",
+        "title": "Undo Move",
+        "description": "Takes back the last leg of the picked part's move. Example: the board went up and then too far right. Undo only the sideways part.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Undo Move",
+          "properties": {},
+          "additionalProperties": true
+        }
+      },
+      {
+        "name": "still",
+        "title": "Keep Still",
+        "description": "Grounds the picked parts: they stay put while the rest moves around them. Press again to let go. Example: the case, while its lid and boards come out.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Keep Still",
+          "properties": {},
+          "additionalProperties": true
+        }
+      },
+      {
+        "name": "group",
+        "title": "Group",
+        "description": "Makes the picked parts move as one, and gives them an exploded view of their own. Example: a roller, its bearings and its cap.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Group",
+          "properties": {},
+          "additionalProperties": true
+        }
+      },
+      {
+        "name": "open-group",
+        "title": "Open or Leave Group",
+        "description": "Takes only the picked group apart, with its own order, direction and moves. Press again to go back to the whole design.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Open or Leave Group",
+          "properties": {},
+          "additionalProperties": true
+        }
+      },
+      {
+        "name": "set",
+        "title": "Set",
+        "description": "Changes one of the panel's settings: pos, one, gap, axis, by or auto. Example: {\"gap\": 20} for 20 mm between parts.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Set",
+          "properties": {},
+          "additionalProperties": true
+        }
+      },
+      {
+        "name": "x-minus",
+        "title": "Move −X",
+        "description": "Moves the picked parts along −X. Presses in different directions are kept as separate legs, in order. Example: +Z twice, then +X: up and out, then across.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Move −X",
+          "properties": {},
+          "additionalProperties": true
+        }
+      },
+      {
+        "name": "x-plus",
+        "title": "Move +X",
+        "description": "Moves the picked parts along +X. Presses in different directions are kept as separate legs, in order. Example: +Z twice, then +X: up and out, then across.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Move +X",
+          "properties": {},
+          "additionalProperties": true
+        }
+      },
+      {
+        "name": "y-minus",
+        "title": "Move −Y",
+        "description": "Moves the picked parts along −Y. Presses in different directions are kept as separate legs, in order. Example: +Z twice, then +X: up and out, then across.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Move −Y",
+          "properties": {},
+          "additionalProperties": true
+        }
+      },
+      {
+        "name": "y-plus",
+        "title": "Move +Y",
+        "description": "Moves the picked parts along +Y. Presses in different directions are kept as separate legs, in order. Example: +Z twice, then +X: up and out, then across.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Move +Y",
+          "properties": {},
+          "additionalProperties": true
+        }
+      },
+      {
+        "name": "z-minus",
+        "title": "Move −Z",
+        "description": "Moves the picked parts along −Z. Presses in different directions are kept as separate legs, in order. Example: +Z twice, then +X: up and out, then across.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Move −Z",
+          "properties": {},
+          "additionalProperties": true
+        }
+      },
+      {
+        "name": "z-plus",
+        "title": "Move +Z",
+        "description": "Moves the picked parts along +Z. Presses in different directions are kept as separate legs, in order. Example: +Z twice, then +X: up and out, then across.",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Move +Z",
+          "properties": {},
+          "additionalProperties": true
+        }
+      },
+      {
+        "name": "pick",
+        "title": "Pick Step",
+        "description": "Highlights a step's parts in the model.",
+        "effect": "edit",
+        "host_ui": false,
+        "input_schema": {
+          "type": "object",
+          "title": "Pick Step",
+          "properties": {},
+          "additionalProperties": true
+        }
+      },
+      {
+        "name": "name-group",
+        "title": "Name Group",
+        "description": "Names a group. The name is used in the steps and in the guide.",
+        "effect": "edit",
+        "model_group": false,
+        "input_schema": {
+          "type": "object",
+          "title": "Name Group",
+          "properties": {
+            "step": {
+              "type": "integer",
+              "title": "Step",
+              "minimum": 1,
+              "description": "The group's number in the table."
+            },
+            "name": {
+              "type": "string",
+              "title": "Name",
+              "maxLength": 80,
+              "description": "What these parts are together. Example: Roller assembly."
+            }
+          },
+          "required": [
+            "step"
+          ],
+          "x-solidcraft-icon": "icons/explode.svg",
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-preview": false
+        }
       }
     ],
     "ui": {
@@ -382,20 +510,28 @@
                 "widget": {
                   "tabs": [
                     {
-                      "label": "Explode",
+                      "label": "Play",
                       "child": 1
                     },
                     {
-                      "label": "Setup",
+                      "label": "Move",
                       "child": 7
                     },
                     {
+                      "label": "Group",
+                      "child": 13
+                    },
+                    {
+                      "label": "Setup",
+                      "child": 16
+                    },
+                    {
                       "label": "Save",
-                      "child": 11
+                      "child": 20
                     },
                     {
                       "label": "Help",
-                      "child": 14
+                      "child": 23
                     }
                   ]
                 }
@@ -447,14 +583,14 @@
                         "label": "Apart %",
                         "kind": "number",
                         "choices": [],
-                        "on_change": "set-pos"
+                        "on_change": "set"
                       },
                       {
                         "key": "one",
                         "label": "One step at a time",
                         "kind": "toggle",
                         "choices": [],
-                        "on_change": "set-one"
+                        "on_change": "set"
                       }
                     ]
                   }
@@ -493,6 +629,11 @@
                       "label": "Split",
                       "icon": "split_face",
                       "entry": "split"
+                    },
+                    {
+                      "label": "Reset all",
+                      "icon": null,
+                      "entry": "reset"
                     }
                   ]
                 }
@@ -510,7 +651,7 @@
                       }
                     ],
                     "select": "multi",
-                    "on_select": null,
+                    "on_select": "pick",
                     "on_edit": "words"
                   }
                 }
@@ -520,7 +661,174 @@
                   "group": [
                     8,
                     9,
-                    10
+                    10,
+                    11,
+                    12
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "form": {
+                    "bind": "/ctl",
+                    "fields": [
+                      {
+                        "key": "auto",
+                        "label": "Automatic layout",
+                        "kind": "toggle",
+                        "choices": [],
+                        "on_change": "set"
+                      },
+                      {
+                        "key": "by",
+                        "label": "Move by",
+                        "kind": "length",
+                        "choices": [],
+                        "on_change": "set"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "toolbar": [
+                    {
+                      "label": "−X",
+                      "icon": null,
+                      "entry": "x-minus"
+                    },
+                    {
+                      "label": "+X",
+                      "icon": null,
+                      "entry": "x-plus"
+                    },
+                    {
+                      "label": "−Y",
+                      "icon": null,
+                      "entry": "y-minus"
+                    },
+                    {
+                      "label": "+Y",
+                      "icon": null,
+                      "entry": "y-plus"
+                    },
+                    {
+                      "label": "−Z",
+                      "icon": null,
+                      "entry": "z-minus"
+                    },
+                    {
+                      "label": "+Z",
+                      "icon": null,
+                      "entry": "z-plus"
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "toolbar": [
+                    {
+                      "label": "Place by hand",
+                      "icon": null,
+                      "entry": "use-position"
+                    },
+                    {
+                      "label": "Undo move",
+                      "icon": null,
+                      "entry": "undo-move"
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "toolbar": [
+                    {
+                      "label": "Keep still",
+                      "icon": null,
+                      "entry": "still"
+                    },
+                    {
+                      "label": "Reset all",
+                      "icon": null,
+                      "entry": "reset"
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/steps",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "part",
+                        "label": "Steps, first to last",
+                        "unit": null
+                      }
+                    ],
+                    "select": "multi",
+                    "on_select": "pick",
+                    "on_edit": "words"
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "group": [
+                    14,
+                    15
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "toolbar": [
+                    {
+                      "label": "Group",
+                      "icon": null,
+                      "entry": "group"
+                    },
+                    {
+                      "label": "Ungroup",
+                      "icon": null,
+                      "entry": "split"
+                    },
+                    {
+                      "label": "Open / Back",
+                      "icon": null,
+                      "entry": "open-group"
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/steps",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "part",
+                        "label": "Steps, first to last",
+                        "unit": null
+                      }
+                    ],
+                    "select": "multi",
+                    "on_select": "pick",
+                    "on_edit": "words"
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "group": [
+                    17,
+                    18,
+                    19
                   ]
                 }
               },
@@ -561,7 +869,7 @@
                         "label": "Spacing",
                         "kind": "length",
                         "choices": [],
-                        "on_change": "set-gap"
+                        "on_change": "set"
                       },
                       {
                         "key": "axis",
@@ -572,7 +880,7 @@
                           "Y",
                           "Z"
                         ],
-                        "on_change": "set-axis"
+                        "on_change": "set"
                       }
                     ]
                   }
@@ -581,8 +889,8 @@
               {
                 "widget": {
                   "group": [
-                    12,
-                    13
+                    21,
+                    22
                   ]
                 }
               },
@@ -612,20 +920,20 @@
                 "widget": {
                   "tabs": [
                     {
+                      "label": "Start",
+                      "child": 24
+                    },
+                    {
                       "label": "Move",
-                      "child": 15
+                      "child": 25
                     },
                     {
                       "label": "Order",
-                      "child": 16
+                      "child": 26
                     },
                     {
-                      "label": "Setup",
-                      "child": 17
-                    },
-                    {
-                      "label": "Save",
-                      "child": 18
+                      "label": "More",
+                      "child": 27
                     }
                   ]
                 }
@@ -638,7 +946,7 @@
                     "columns": [
                       {
                         "key": "t",
-                        "label": "Taking it apart",
+                        "label": "Your first exploded view",
                         "unit": null
                       }
                     ],
@@ -656,7 +964,7 @@
                     "columns": [
                       {
                         "key": "t",
-                        "label": "The order of the steps",
+                        "label": "Moving parts yourself",
                         "unit": null
                       }
                     ],
@@ -674,7 +982,7 @@
                     "columns": [
                       {
                         "key": "t",
-                        "label": "Setting it up",
+                        "label": "Order and groups",
                         "unit": null
                       }
                     ],
@@ -692,7 +1000,7 @@
                     "columns": [
                       {
                         "key": "t",
-                        "label": "Saving and sharing",
+                        "label": "Setting up and saving",
                         "unit": null
                       }
                     ],

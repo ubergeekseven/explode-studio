@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0
+
+- Move parts yourself with arrow buttons, in as many directions as you like. Each part keeps its path.
+- Place by hand: drag a part with Move/Copy, and the plugin works out the way it went and puts the real part back.
+- Keep still, Undo move and Reset all.
+- Groups that move as one and have an exploded view of their own.
+- Buttons act on the parts you pick in the model. Picking a step lights up its parts.
+- A design of loose bodies gets instructions instead of an error.
+- The automatic layout finds the way a case opens, and lifts what is inside out after the lid.
+- The HTML guide follows the paths and gives each group its own steps.
+
 ## 0.2.1
 
 - The Help tab scrolls, in four short sections.

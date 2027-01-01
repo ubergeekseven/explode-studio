@@ -80,7 +80,22 @@ pub fn steps(parts: &[Part], ax: usize) -> Vec<Step> {
     let along = |i: usize| seats[i].filter(|_| root(i).is_some());
     let level = |i: usize| parts[i].hw.map_or(if seats[i].is_some_and(|s| s.1 > 0.0) { parts[i].hi[ax] } else { parts[i].lo[ax] }, |h| h.0[ax]);
     let mut main: Vec<usize> = (0..parts.len()).filter(|&i| along(i).is_none()).collect();
-    main.sort_by(|&a, &b| parts[a].com[ax].total_cmp(&parts[b].com[ax]));
+    // What lies in a box comes out of its open side, however low it lies: a box weighs more towards its floor.
+    let key = |i: usize| {
+        let p = &parts[i];
+        let mut at = p.com[ax];
+        for &j in main.iter().filter(|&&j| j != i) {
+            let q = &parts[j];
+            let inside = (0..3).all(|k| p.lo[k] >= q.lo[k] - 0.01 && p.hi[k] <= q.hi[k] + 0.01) && vol_box(p) < 0.7 * vol_box(q);
+            let lean = q.com[ax] - (q.lo[ax] + q.hi[ax]) / 2.0;
+            if inside && lean.abs() > 0.02 * (q.hi[ax] - q.lo[ax]) {
+                at = if lean < 0.0 { at.max(q.com[ax] + 1e-6) } else { at.min(q.com[ax] - 1e-6) };
+            }
+        }
+        at
+    };
+    let keys: Vec<f64> = (0..parts.len()).map(key).collect();
+    main.sort_by(|&a, &b| keys[a].total_cmp(&keys[b]).then(parts[a].com[ax].total_cmp(&parts[b].com[ax])));
     // Copies of one component at the same height are one step; so are parts in mesh side by side.
     let mut hosts: Vec<Vec<usize>> = Vec::new();
     for i in main {
@@ -145,21 +160,78 @@ pub fn largest(parts: &[Part], steps: &[Step]) -> usize {
     (0..steps.len()).max_by(|&a, &b| v(a).total_cmp(&v(b))).unwrap_or(0)
 }
 
-/// Where each step is at `amount` (0 together … 1 apart). All at once keeps step `big` still;
-/// one by one keeps the first step still and takes the last step off first.
-pub fn spread(off: &[f64], big: usize, amount: f64, one_by_one: bool) -> Vec<f64> {
-    let n = off.len();
-    if n == 0 {
-        return vec![];
-    }
-    if one_by_one {
-        let moving = (n - 1).max(1) as f64;
-        return (0..n).map(|k| (off[k] - off[0]) * (amount * moving - (n - 1 - k) as f64).clamp(0.0, 1.0)).collect();
-    }
-    off.iter().map(|o| (o - off[big.min(n - 1)]) * amount).collect()
+pub type V3 = [f64; 3];
+
+/// How far along its way each step is at `amount` (0 together … 1 apart). One by one, the last step
+/// that moves goes first; steps that stay put take no turn.
+pub fn turns(moves: &[bool], amount: f64, one_by_one: bool) -> Vec<f64> {
+    let n = moves.iter().filter(|m| **m).count() as f64;
+    let mut left = n;
+    moves.iter().map(|m| {
+        if !m { return 0.0; }
+        left -= 1.0;
+        if one_by_one { (amount * n - left).clamp(0.0, 1.0) } else { amount }
+    }).collect()
 }
 
-/// The axis most hardware points along, else the one the parts' centres spread along most.
+/// The legs travelled after `part` (0 … 1) of a way made of straight legs.
+pub fn travelled(legs: &[V3], part: f64) -> Vec<V3> {
+    let len = |v: &V3| v.iter().map(|x| x * x).sum::<f64>().sqrt();
+    let mut left = legs.iter().map(len).sum::<f64>() * part;
+    let mut out = vec![];
+    for l in legs {
+        let n = len(l);
+        if left <= 1e-9 || n <= 0.0 { break }
+        let f = (left / n).min(1.0);
+        out.push(l.map(|x| x * f));
+        left -= n;
+    }
+    out
+}
+pub fn total(legs: &[V3]) -> V3 {
+    legs.iter().fold([0.0; 3], |a, l| std::array::from_fn(|i| a[i] + l[i]))
+}
+
+/// Adds a move along one axis. On the last leg's own axis it lengthens, shortens or ends that leg.
+pub fn add_leg(legs: &mut Vec<V3>, leg: V3) {
+    let axis = |v: &V3| (0..3).filter(|&i| v[i].abs() > 1e-6).fold(None, |a, i| if a.is_none() { Some(Some(i)) } else { Some(None) }).flatten();
+    if let (Some(l), Some(a)) = (legs.last_mut(), axis(&leg)) && axis(l) == Some(a) {
+        l[a] += leg[a];
+        if l[a].abs() < 1e-6 { legs.pop(); }
+    } else if total(&[leg]).iter().any(|x| x.abs() > 1e-6) {
+        legs.push(leg);
+    }
+}
+
+/// The way a part most likely took to get `by` away from home: straight legs along the axes, in the
+/// order that is blocked least at the start (`blocked`, per axis, 0 free … 1 stuck) and then spends
+/// the least of the trip inside the other parts: out of the box first, then across.
+pub fn way(parts: &[Part], moved: &[usize], from: V3, by: V3, blocked: V3) -> Vec<V3> {
+    let top = by.iter().fold(0.0f64, |a, x| a.max(x.abs()));
+    // A hand is never quite straight: drop what is under a fiftieth of the main move.
+    let axes: Vec<usize> = (0..3).filter(|&i| by[i].abs() > 1e-6 && by[i].abs() >= top * 0.02).collect();
+    let orders: Vec<Vec<usize>> = match axes[..] {
+        [a, b] => vec![vec![a, b], vec![b, a]],
+        [a, b, c] => vec![vec![a, b, c], vec![a, c, b], vec![b, a, c], vec![b, c, a], vec![c, a, b], vec![c, b, a]],
+        _ => vec![axes.clone()],
+    };
+    let legs = |o: &[usize]| o.iter().map(|&i| { let mut l = [0.0; 3]; l[i] = by[i]; l }).collect::<Vec<V3>>();
+    let inside = |o: &[usize]| -> f64 {
+        let l = legs(o);
+        (1..=60).map(|s| {
+            let t = total(&travelled(&l, s as f64 / 60.0));
+            moved.iter().map(|&m| parts.iter().enumerate().filter(|(j, _)| !moved.contains(j)).map(|(_, q)| {
+                (0..3).map(|i| ((parts[m].hi[i] + from[i] + t[i]).min(q.hi[i]) - (parts[m].lo[i] + from[i] + t[i]).max(q.lo[i])).max(0.0)).product::<f64>()
+            }).sum::<f64>()).sum::<f64>()
+        }).sum()
+    };
+    // On a tie, up or down comes first, the way most things are lifted.
+    let start = |o: &[usize]| o.first().map_or(0, |&i| (blocked[i] * 20.0).round() as i32);
+    orders.iter().min_by(|a, b| start(a).cmp(&start(b)).then((inside(a) + 1e-6).total_cmp(&(inside(b) + 1e-6))).then((a.first() != Some(&2)).cmp(&(b.first() != Some(&2))))).map(|o| legs(o)).unwrap_or_default()
+}
+
+/// The axis most hardware points along, else the one the parts are stacked along: a lid over a box
+/// counts for up and down, whatever else lies side by side in the box.
 pub fn best_axis(parts: &[Part]) -> usize {
     let mut score = [0.0f64; 3];
     for p in parts {
@@ -169,8 +241,20 @@ pub fn best_axis(parts: &[Part]) -> usize {
     }
     if score.iter().all(|s| *s == 0.0) {
         for (i, s) in score.iter_mut().enumerate() {
-            let c = parts.iter().map(|p| p.com[i]);
-            *s = c.clone().fold(f64::MIN, f64::max) - c.fold(f64::MAX, f64::min);
+            for (k, a) in parts.iter().enumerate() {
+                for b in &parts[..k] {
+                    let least = (a.hi[i] - a.lo[i]).min(b.hi[i] - b.lo[i]).max(1e-9);
+                    let shared = ((a.hi[i].min(b.hi[i]) - a.lo[i].max(b.lo[i])) / least).clamp(0.0, 1.0);
+                    *s += cross_overlap(a, b, i) * (1.0 - shared);
+                }
+            }
+        }
+        // Nothing stacked at all: the way their centres spread.
+        if score.iter().all(|s| *s < 0.05) {
+            for (i, s) in score.iter_mut().enumerate() {
+                let c = parts.iter().map(|p| p.com[i]);
+                *s = c.clone().fold(f64::MIN, f64::max) - c.fold(f64::MAX, f64::min);
+            }
         }
     }
     (0..3).max_by(|&a, &b| score[a].total_cmp(&score[b])).unwrap_or(2)
@@ -297,21 +381,56 @@ mod tests {
     fn nothing_overlaps_apart() {
         let p = pump();
         let s = steps(&p, 2);
-        let o = spread(&distances(&p, &s, 2, 10.0), largest(&p, &s), 1.0, false);
+        let o = distances(&p, &s, 2, 10.0);
         for a in 0..s.len() { for b in 0..a { for &i in &s[a].parts { for &j in &s[b].parts {
             if cross_overlap(&p[i], &p[j], 2) >= BRUSH { assert!(p[i].lo[2] + o[a] >= p[j].hi[2] + o[b] + 9.99, "{} / {}", p[i].name, p[j].name); }
         }}}}
     }
 
     #[test]
-    fn together_is_zero_and_one_by_one_takes_the_last_off_first() {
-        let p = pump();
+    fn steps_take_turns_and_still_ones_are_passed_over() {
+        assert_eq!(turns(&[false, true, true], 0.0, true), [0.0, 0.0, 0.0]);
+        assert_eq!(turns(&[false, true, true], 0.5, true), [0.0, 0.0, 1.0]);
+        assert_eq!(turns(&[false, true, false, true], 0.75, true), [0.0, 0.5, 0.0, 1.0]);
+        assert_eq!(turns(&[false, true, true], 0.3, false), [0.0, 0.3, 0.3]);
+        assert_eq!(turns(&[true, true], 1.0, true), [1.0, 1.0]);
+    }
+
+    #[test]
+    fn a_way_has_legs() {
+        let mut w = vec![];
+        add_leg(&mut w, [0.0, 0.0, 50.0]);
+        add_leg(&mut w, [0.0, 0.0, 30.0]);
+        add_leg(&mut w, [20.0, 0.0, 0.0]);
+        assert_eq!(w, [[0.0, 0.0, 80.0], [20.0, 0.0, 0.0]]);
+        assert_eq!(total(&travelled(&w, 0.5)), [0.0, 0.0, 50.0]);
+        assert_eq!(total(&travelled(&w, 0.9)), [10.0, 0.0, 80.0]);
+        add_leg(&mut w, [-20.0, 0.0, 0.0]);
+        assert_eq!(w, [[0.0, 0.0, 80.0]]);
+    }
+
+    /// A lid lifts off its box and the boards follow it, though they lie lower than the box's middle.
+    #[test]
+    fn a_case_opens_upwards() {
+        let part = |id, lo: V3, hi: V3, z| Part { id, comp: id, name: String::new(), lo, hi, com: [60.0, 60.0, z], vol: 1.0, hw: None, host: None };
+        let p = [part(1, [-3.0, -17.0, 0.0], [133.0, 152.0, 56.6], 22.0), part(2, [-3.0, -3.0, 51.6], [133.0, 138.0, 59.6], 57.0),
+            part(3, [60.0, 30.0, 17.0], [110.0, 100.0, 18.6], 17.8), part(4, [20.0, 30.0, 17.0], [50.0, 100.0, 18.6], 17.8)];
+        assert_eq!(best_axis(&p), 2);
         let s = steps(&p, 2);
-        let d = distances(&p, &s, 2, 10.0);
-        for m in [false, true] { assert!(spread(&d, largest(&p, &s), 0.0, m).iter().all(|x| x.abs() < 1e-9)); }
-        let n = s.len();
-        let o = spread(&d, 0, 1.0 / (n - 1) as f64, true);
-        assert!(o[n - 1] > 1.0 && o[..n - 1].iter().all(|x| x.abs() < 1e-9));
+        assert_eq!((s[0].parts[0], s[s.len() - 1].parts[0]), (0, 1));
+    }
+
+    /// A board in an open box comes up and then across, whichever way round the hand went.
+    #[test]
+    fn a_board_leaves_its_box_first() {
+        let part = |id, lo: V3, hi: V3| Part { id, comp: id, name: String::new(), lo, hi, com: [0.0; 3], vol: 1.0, hw: None, host: None };
+        let p = [part(1, [0.0, 0.0, 0.0], [100.0, 60.0, 30.0]), part(2, [10.0, 5.0, 5.0], [90.0, 55.0, 12.0])];
+        assert_eq!(way(&p, &[1], [0.0; 3], [150.0, 1.0, 60.0], [0.0; 3]), [[0.0, 0.0, 60.0], [150.0, 0.0, 0.0]]);
+        // A drawer in a tall case slides out before it drops.
+        let p = [part(1, [0.0, 0.0, 0.0], [40.0, 60.0, 300.0]), part(2, [2.0, 5.0, 100.0], [38.0, 55.0, 140.0])];
+        assert_eq!(way(&p, &[1], [0.0; 3], [60.0, 0.0, -150.0], [0.0; 3]), [[60.0, 0.0, 0.0], [0.0, 0.0, -150.0]]);
+        // A wall in the way counts for more than a shorter trip.
+        assert_eq!(way(&p, &[1], [0.0; 3], [60.0, 0.0, -150.0], [0.6, 0.0, 0.0])[0], [0.0, 0.0, -150.0]);
     }
 
     #[test]

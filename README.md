@@ -8,20 +8,31 @@ A [SolidCraft](https://solidcraft.io) plugin that works out how your design goes
 
 ## Use
 
-1. Press **Explode Studio** on the Assemble tab. The panel opens with the whole design taken apart.
-2. To take one assembly apart, pick it and press **Use selection** on the **Setup** tab.
-3. Move it with **Together**, **◀**, **▶** and **Apart**, or type a number in **Apart %**. With **One step at a time** on, each press of ◀ puts on the next part, and ▶ takes the last one off.
-4. Fix the order if you need to. Click steps in the table to pick them, and click again to let go. Then press **Earlier**, **Later**, **Join** or **Split**.
-5. Double-click a step to write its heading and instructions.
-6. On the **Save** tab, press **Save exploded view** to keep the arrangement for drawings and animations, or **Make HTML guide** to write the web page.
+Press **Explode Studio** on the Model or Assemble tab. Only parts can move, so if the design is loose bodies, the panel says so first: press **Bodies to parts** on the **Setup** tab.
 
-The **Help** tab explains every button, with an example for each.
+**Move parts yourself**
 
-![The panel beside a pump taken apart](docs/images/panel.png)
+1. On the **Move** tab, turn off **Automatic layout**. Everything goes back together.
+2. Click a part in the model, or its step in the table.
+3. Press an arrow such as **+Z**. Press it again to go further, or another one to turn a corner. Each part keeps its whole path.
+4. Or press **Place by hand**, drag the part with SolidCraft's own **Move/Copy**, and press **Place by hand** again. The plugin works out the path, checking the real shapes for walls in the way, and puts the design's own part back.
+5. **Keep still** grounds a part. **Undo move** takes back the last leg. **Reset all** starts over.
 
-After changing the design, press **Auto order** to measure it again. It also resets the order. The text you wrote stays with its parts.
+**Or let it work out the order**
 
-**Bodies to parts** is for a component that is several loose bodies. An exploded view can only move parts, so this makes each body a part of its own. One Undo puts them back.
+**Reset all** sorts the parts into build order and spreads them along one direction. Change only the parts you want to.
+
+**Play it**
+
+On the **Play** tab, **Together**, **◀**, **▶** and **Apart** run the view. With **One step at a time** on, ▶ takes the last part off and ◀ puts it back.
+
+**Groups**
+
+On the **Group** tab, **Group** makes the picked parts move as one. **Open / Back** opens the group, where it has its own order, direction and moves, and leaves it again.
+
+Double-click a step to write its heading and instructions. The **Help** tab explains everything with examples.
+
+![The panel beside a case taken apart by hand](docs/images/panel.png)
 
 ## The guide
 
@@ -30,6 +41,7 @@ After changing the design, press **Auto order** to measure it again. It also res
 One HTML file, with the 3D model inside it. It needs no internet connection and no server.
 
 - **Build it** goes through the steps one at a time. **Take it apart** has a slider from together to apart.
+- Parts follow the paths you gave them, corners included. A group gets its own steps before it goes on.
 - Click a step or a part to see only that, or hide parts to see behind them.
 - **Names** labels the parts.
 - **Print or save PDF** makes a parts list and a picture of every step.
@@ -65,7 +77,10 @@ Download `explode-studio.zip` from the [latest release](https://github.com/uberg
 
 ## Limits
 
-- It moves along one direction at a time. A screw from the side moves with the others along that direction.
+- The automatic layout uses one direction at a time. Move a part yourself to send it another way.
+- SolidCraft's saved exploded views keep only where each part ends up, so a path with corners is a straight line in drawings. The HTML guide keeps the corners.
+- Turning a part is ignored: exploded views only slide parts.
+- Groups can't hold other groups.
 - The position in SolidCraft is set with buttons and a number, not a slider: SolidCraft 0.79 doesn't run a plugin panel that has one. The HTML guide has a slider.
 - The Help tab's lines are wrapped for the panel's usual width, because SolidCraft scrolls tables but not wrapped text.
 - Each move is an Undo step.

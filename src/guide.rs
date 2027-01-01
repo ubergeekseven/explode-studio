@@ -1,6 +1,6 @@
 //! The interactive guide: one HTML page holding the meshes, the steps and the viewer. Nothing is loaded from the web.
 use crate::order::{self, Part};
-use crate::panel::{Design, M, Res, State, UNIT, cols_of, inverse, mul, run, steps_of};
+use crate::panel::{Design, M, Res, State, UNIT, cols_of, frame, mul, plain_titles, run, steps_of};
 use serde_json::{Value, json};
 
 const PAGE: &str = include_str!("viewer.html");
@@ -76,18 +76,44 @@ fn bodies(d: &Design, comp: u64, at: &M, meshes: &mut Meshes, out: &mut Vec<Valu
     }
 }
 
-/// The page, and the bodies that could not be drawn.
-pub fn page(st: &State, d: &Design, parts: &[Part], title: &str) -> Res<(String, Vec<String>)> {
+/// The state's steps as the viewer takes them. A group's own steps come just before the group goes
+/// on, marked with the step (`sub`) that puts it there.
+fn steps(st: &State, parts: &[Part]) -> Vec<Value> {
+    // In a guide every step has its full way; taking turns is the viewer's business.
+    let st = &st.all_at_once();
+    let mine = steps_of(st, parts);
+    let to = order::into(parts, &mine, st.axis);
+    let titles = plain_titles(st, parts);
+    let mut at = Vec::new();
+    let mut n = 0;
+    for s in &st.steps {
+        n += s.group.as_ref().map_or(0, |g| g.steps.len());
+        at.push(n);
+        n += 1;
+    }
+    let mut out = Vec::new();
+    for (k, s) in st.steps.iter().enumerate() {
+        if let Some(g) = &s.group {
+            let first = out.len();
+            for mut v in steps(g, parts) {
+                v["sub"] = json!(at[k]);
+                v["group"] = json!(g.scope_name);
+                if let Some(i) = v["into"].as_u64() { v["into"] = json!(i as usize + first) }
+                out.push(v);
+            }
+        }
+        out.push(json!({
+            "title": if s.title.is_empty() { &titles[k] } else { &s.title }, "text": s.text, "parts": mine[k].parts,
+            "axis": st.axis, "way": st.way(k), "own": s.way.is_some(), "into": if s.group.is_some() { None } else { to[k].filter(|t| st.steps[*t].group.is_none()).map(|t| at[t]) },
+        }));
+    }
+    out
+}
+
+/// The page, how many steps it has, and the bodies that could not be drawn.
+pub fn page(st: &State, d: &Design, parts: &[Part], title: &str) -> Res<(String, usize, Vec<String>)> {
     let (mut meshes, mut missed) = (Meshes { names: vec![], list: vec![] }, Vec::new());
-    // Where the scope itself stands in the world, from any one of its parts.
-    let parent: M = d.children(st.scope).first().and_then(|(_, o)| {
-        let p = run("occurrence.properties", json!({"occurrence": o["id"], "descendants": true})).ok()?;
-        let m = &p["placement"]["world"]["matrix"];
-        let world: M = crate::panel::rows_of(if m.is_array() { m } else { &p["placement"]["in_parent"]["matrix"] })?;
-        Some(mul(&world, &inverse(&cols_of(&o["transform"]))))
-    }).unwrap_or(UNIT);
-    let steps = steps_of(st, parts);
-    let to = order::into(parts, &steps, st.axis);
+    let parent = frame(d, st.scope);
     let mut kinds: Vec<u64> = Vec::new();
     let mut drawn = Vec::new();
     for p in parts {
@@ -99,11 +125,8 @@ pub fn page(st: &State, d: &Design, parts: &[Part], title: &str) -> Res<(String,
         bodies(d, p.comp, &mul(&parent, &place), &mut meshes, &mut g, &mut missed, 0);
         drawn.push(json!({"name": p.name, "col": colour, "g": g, "m": []}));
     }
-    let list: Vec<Value> = st.steps.iter().enumerate().map(|(k, s)| json!({
-        "title": if s.title.is_empty() { order::title(parts, &steps, k, to[k], st.axis) } else { s.title.clone() },
-        "text": s.text, "parts": steps[k].parts, "dist": s.dist, "into": to[k],
-    })).collect();
-    let data = json!({"version": 1, "title": title, "intro": st.intro, "axis": st.axis, "big": st.big, "meshes": meshes.list, "parts": drawn, "steps": list});
+    let list = steps(st, parts);
+    let data = json!({"version": 2, "title": title, "intro": st.intro, "axis": st.axis, "meshes": meshes.list, "parts": drawn, "steps": list});
     // `</` would end the page's data block early.
-    Ok((PAGE.replace("/*DATA*/", &data.to_string().replace("</", "<\\/")), missed))
+    Ok((PAGE.replace("/*DATA*/", &data.to_string().replace("</", "<\\/")), list.len(), missed))
 }

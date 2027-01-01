@@ -84,7 +84,11 @@ const S=prog(VS,'precision mediump float;varying vec3 N;uniform vec4 col;uniform
 const U={};for(const n of['m','o','vp','cam','z','col','flat_'])U[n]=S.u(n);
 // ---------- state ----------
 const parts=D.parts.map((p,i)=>({...p,i,m:new Float32Array(p.m),hide:false}));
-const inStep=i=>D.steps.findIndex(s=>s.parts.includes(i));parts.forEach(p=>p.step=inStep(p.i));
+const inStep=i=>D.steps.findIndex(s=>s.parts.includes(i));// In a group, a part has its own step there (step) and the one that puts the group on (join).
+parts.forEach(p=>{p.step=inStep(p.i);p.join=D.steps[p.step]?.sub??null});
+const V0=[0,0,0],add=(a,b,k=1)=>a.map((x,i)=>x+b[i]*k),len=v=>Math.hypot(...v);
+// Where a way of straight legs has got to, f from 0 to 1.
+const along=(w,f)=>{let left=w.reduce((n,l)=>n+len(l),0)*f,o=V0;for(const l of w){const n=len(l);if(left<=0||!n)break;o=add(o,l,Math.min(1,left/n));left-=n}return o};
 const kinds=[];for(const p of parts){let k=kinds.find(k=>k.name===p.name);if(!k)kinds.push(k={name:p.name,col:p.col,ids:[]});k.ids.push(p.i)}
 let mode='build',cur=0,t=1,apart=1,focus=null,names=false,tab='steps',playing=false,user=false;
 let yaw=-.72,pitch=-.48,turned=false,tgt=[0,0,0],half=100,gT=null;
@@ -92,38 +96,45 @@ const box=p=>{let lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(const g of p.g){const
 parts.forEach(p=>{p.b=box(p);p.mid=[0,1,2].map(i=>(p.b.lo[i]+p.b.hi[i])/2)});
 const ease=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
 const span=Math.max(...parts.map(p=>p.b.hi[AX]))-Math.min(...parts.map(p=>p.b.lo[AX]));
-// How far a step's parts start from home: enough to see them clear, never silly.
-const lift=s=>Math.min(span*1.1,Math.max(span*.25,...s.parts.map(i=>(parts[i].b.hi[AX]-parts[i].b.lo[AX])*1.15)));
-/** What a part does now: {d: offset along the axis, a: opacity 0..1, hot: part of this step}. */
+// How a step's parts come in: the way the author moved them, else straight, from far enough to see them clear but never silly.
+const entry=s=>{if(s.own&&s.way.length)return s.way.map(l=>l.map(x=>x*Math.min(1,span*1.1/len(l))));const a=s.axis,d=Math.min(span*1.1,Math.max(span*.25,...s.parts.map(i=>(parts[i].b.hi[a]-parts[i].b.lo[a])*1.15))),o=[0,0,0];o[a]=s.into!=null?-d:d;return[o]};
+/** What a part does now: {d: its offset, a: opacity 0..1, hot: part of this step}. */
 function pose(p){
-  if(mode==='apart'){const s=D.steps[p.step],d=(s.dist-D.steps[D.big].dist)*apart;return{d,a:p.hide?0:focus&&!focus.includes(p.i)?.09:1,hot:!!focus&&focus.includes(p.i)}}
-  const s=D.steps[cur],mine=D.steps[p.step],go=(1-ease(t))*lift(s);let r={d:0,a:0,hot:false};
+  const outer=D.steps[p.join??p.step];
+  if(mode==='apart'){let d=along(outer.way,apart);
+    // A group opens up once one of its parts is in focus.
+    if(p.join!=null&&focus&&focus.some(i=>parts[i].join===p.join))d=add(d,along(D.steps[p.step].way,apart));
+    return{d,a:p.hide?0:focus&&!focus.includes(p.i)?.09:1,hot:!!focus&&focus.includes(p.i)}}
+  const s=D.steps[cur],go=along(entry(s),1-ease(t));let r={d:V0,a:0,hot:false};
+  // On the bench with a group, only what is in it is there; afterwards it goes on as one.
+  const bench=s.sub??null;if(bench!==null&&p.join!==bench)return r;
+  const k=bench!==null?p.step:p.join??p.step,mine=D.steps[k];
   if(s.into!=null){// fitted from behind into a part that goes on next
-    if(p.step===cur)r={d:-go,a:1,hot:true};else if(p.step===s.into||(mine.into===s.into&&p.step<cur))r={d:0,a:1,hot:false};}
-  else if(p.step===cur||mine.into===cur)r={d:go,a:1,hot:p.step===cur};
-  else if(p.step<cur&&!(mine.into>cur))r={d:0,a:1,hot:false};
+    if(k===cur)r={d:go,a:1,hot:true};else if(k===s.into||(mine.into===s.into&&k<cur))r={d:V0,a:1,hot:false};}
+  else if(k===cur||mine.into===cur)r={d:go,a:1,hot:k===cur};
+  else if(k<cur&&!(mine.into>cur))r={d:V0,a:1,hot:false};
   if(focus&&r.a&&!focus.includes(p.i))r.a=Math.min(r.a,.1);if(p.hide)r.a=0;return r}
 const basis=()=>{const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);return{r:[cy,sy,0],u:[sy*sp,-cy*sp,cp],f:[sy*cp,-cy*cp,-sp].map(x=>-x)}};
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 function wanted(aspect){const B=basis();let a=[1e9,1e9,1e9],z=[-1e9,-1e9,-1e9],any=false;for(const p of parts){const s=pose(p);if(s.a<.5)continue;any=true;
     // Framed for the whole move, so the camera stays put while parts travel.
-    const ds=mode==='build'?[0,s.d&&t<1?Math.sign(s.d)*lift(D.steps[cur]):0]:[s.d];
-    for(const d of ds)for(let c=0;c<8;c++){const v=[0,1,2].map(i=>(c>>i&1?p.b.hi[i]:p.b.lo[i])+(i===AX?d:0)),e=[dot(v,B.r),dot(v,B.u),dot(v,B.f)];for(let i=0;i<3;i++){a[i]=Math.min(a[i],e[i]);z[i]=Math.max(z[i],e[i])}}}
+    const ds=mode==='build'?(t<1&&len(s.d)?[V0,...entry(D.steps[cur]).map((_,i,w)=>w.slice(0,i+1).reduce((a,l)=>add(a,l),V0))]:[V0]):[s.d];
+    for(const d of ds)for(let c=0;c<8;c++){const v=[0,1,2].map(i=>(c>>i&1?p.b.hi[i]:p.b.lo[i])+d[i]),e=[dot(v,B.r),dot(v,B.u),dot(v,B.f)];for(let i=0;i<3;i++){a[i]=Math.min(a[i],e[i]);z[i]=Math.max(z[i],e[i])}}}
   if(!any)return null;const m=[0,1,2].map(i=>(a[i]+z[i])/2);return{t:[0,1,2].map(i=>m[0]*B.r[i]+m[1]*B.u[i]+m[2]*B.f[i]),h:Math.max((z[1]-a[1])/2,(z[0]-a[0])/2/aspect)*1.14}}
-function camera(aspect){const B=basis(),R=4*(span+Math.max(...D.steps.map(s=>Math.abs(s.dist)))+500),x=1/(half*aspect),y=1/half,z=1/R;
+function camera(aspect){const B=basis(),R=4*(span+Math.max(...D.steps.map(s=>s.way.reduce((n,l)=>n+len(l),0)))+500),x=1/(half*aspect),y=1/half,z=1/R;
   return{B,vp:new Float32Array([B.r[0]*x,B.u[0]*y,B.f[0]*z,0,B.r[1]*x,B.u[1]*y,B.f[1]*z,0,B.r[2]*x,B.u[2]*y,B.f[2]*z,0,-dot(B.r,tgt)*x,-dot(B.u,tgt)*y,-dot(B.f,tgt)*z,1]),cam:new Float32Array([B.r[0],B.u[0],-B.f[0],B.r[1],B.u[1],-B.f[1],B.r[2],B.u[2],-B.f[2]])}}
 const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 function draw(w,h,ids){const C=camera(w/h);gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.useProgram(S.p);gl.uniformMatrix4fv(U.vp,false,C.vp);gl.uniformMatrix3fv(U.cam,false,C.cam);gl.enableVertexAttribArray(0);
   const E=hex(css('--edge')),H=hex(css('--accent')),all=parts.map(p=>({p,s:pose(p)})).filter(x=>x.s.a>0);
-  const mesh=(x,line,col)=>{const o=[0,0,0];o[AX]=x.s.d;gl.uniform3fv(U.o,o);gl.uniform4fv(U.col,col);for(const g of x.p.g){const m=M[g.mesh];gl.uniformMatrix4fv(U.m,false,g.f||(g.f=new Float32Array(g.m)));if(line){if(!m.nl)continue;gl.bindBuffer(gl.ARRAY_BUFFER,m.l);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);gl.drawArrays(gl.LINES,0,m.nl)}else{gl.bindBuffer(gl.ARRAY_BUFFER,m.v);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,24,12);gl.drawArrays(gl.TRIANGLES,0,m.nv);gl.disableVertexAttribArray(1)}}};
+  const mesh=(x,line,col)=>{gl.uniform3fv(U.o,x.s.d);gl.uniform4fv(U.col,col);for(const g of x.p.g){const m=M[g.mesh];gl.uniformMatrix4fv(U.m,false,g.f||(g.f=new Float32Array(g.m)));if(line){if(!m.nl)continue;gl.bindBuffer(gl.ARRAY_BUFFER,m.l);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);gl.drawArrays(gl.LINES,0,m.nl)}else{gl.bindBuffer(gl.ARRAY_BUFFER,m.v);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,24,12);gl.drawArrays(gl.TRIANGLES,0,m.nv);gl.disableVertexAttribArray(1)}}};
   if(ids){gl.disable(gl.BLEND);gl.uniform1f(U.flat_,1);gl.uniform1f(U.z,0);for(const x of all)if(x.s.a>.5)mesh(x,false,[(x.p.i+1&255)/255,(x.p.i+1>>8)/255,0,1]);return}
   gl.disable(gl.BLEND);gl.depthMask(true);gl.uniform1f(U.flat_,0);gl.uniform1f(U.z,0);for(const x of all)if(x.s.a===1)mesh(x,false,[...hex(x.p.col),1]);
   gl.uniform1f(U.flat_,1);gl.uniform1f(U.z,.00035);for(const x of all)if(x.s.a===1)mesh(x,true,x.s.hot&&!focus?[...H,1]:[...E,1]);
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);for(const x of all)if(x.s.a<1){const a=x.s.a*Math.min(1,.35+500/x.p.g.reduce((n,g)=>n+M[g.mesh].nl,1));mesh(x,true,[E[0]*a*1.6,E[1]*a*1.6,E[2]*a*1.6,a*1.6])}gl.depthMask(true)}
 // ---------- labels ----------
 function labels(){const s=$('#lab');s.replaceChildren();if(!names)return;const w=cv.clientWidth,h=cv.clientHeight,C=camera(w/h).vp,seen=new Map();
-  for(const p of parts){const o=pose(p);if(o.a<.5)continue;const c=[...p.mid];c[AX]+=o.d;const x=(C[0]*c[0]+C[4]*c[1]+C[8]*c[2]+C[12]+1)/2*w,y=(1-(C[1]*c[0]+C[5]*c[1]+C[9]*c[2]+C[13]))/2*h;const k=p.name+'|'+p.step,e=seen.get(k);if(e){e.n++;if(x>e.x){e.x=x;e.y=y}}else seen.set(k,{x,y,n:1,t:p.name})}
+  for(const p of parts){const o=pose(p);if(o.a<.5)continue;const c=add(p.mid,o.d);const x=(C[0]*c[0]+C[4]*c[1]+C[8]*c[2]+C[12]+1)/2*w,y=(1-(C[1]*c[0]+C[5]*c[1]+C[9]*c[2]+C[13]))/2*h;const k=p.name+'|'+p.step,e=seen.get(k);if(e){e.n++;if(x>e.x){e.x=x;e.y=y}}else seen.set(k,{x,y,n:1,t:p.name})}
   const side=[[],[]];[...seen.values()].sort((a,b)=>a.y-b.y).forEach((l,i)=>side[w<620?1:i%2].push(l));
   side.forEach((L,r)=>{const gap=Math.min(21,(h-70)/Math.max(L.length,1));let y=0;L.forEach((l,i)=>{y=Math.max(l.y,y+gap,34);l.ly=y});let over=(L.at(-1)?.ly??0)-(h-16);if(over>0)for(let i=L.length-1,m=h-16;i>=0;i--){L[i].ly=Math.min(L[i].ly,m);m=L[i].ly-gap}
     const xs=L.map(l=>l.x),edge=r?Math.min(w-Math.min(230,w*.42),Math.max(...xs,w/2)+70):Math.max(Math.min(230,w*.42),Math.min(...xs,w/2)-70);
@@ -135,14 +146,14 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
   if(mode==='apart'&&gT!=null){const k=still?1:1-Math.exp(-dt*5);apart+=(gT-apart)*k;if(Math.abs(gT-apart)<.002){apart=gT;gT=null;if(playing)setTimeout(()=>{if(playing&&mode==='apart')gT=apart>.5?0:1},700)}$('#sl').value=apart*100;count();dirty=true}
   const r=devicePixelRatio||1,w=Math.round(cv.clientWidth*r),h=Math.round(cv.clientHeight*r);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;dirty=true}
   // Look from below while something goes in from behind, unless the reader has turned the view.
-  if(!turned){const goal=mode==='build'&&D.steps[cur].into!=null&&AX===2?.5:-.48;if(Math.abs(goal-pitch)>.003){pitch+=(goal-pitch)*(still?1:1-Math.exp(-dt*6));dirty=true}}
+  if(!turned){const goal=mode==='build'&&D.steps[cur].into!=null&&D.steps[cur].axis===2?.5:-.48;if(Math.abs(goal-pitch)>.003){pitch+=(goal-pitch)*(still?1:1-Math.exp(-dt*6));dirty=true}}
   if(!user&&w&&h){const g=wanted(w/h);if(g){const k=still||!half0?1:1-Math.exp(-dt*6);half0=true;const dh=g.h-half,dd=Math.hypot(...g.t.map((x,i)=>x-tgt[i]));if(Math.abs(dh)>g.h*.001||dd>g.h*.001){half+=dh*k;tgt=tgt.map((x,i)=>x+(g.t[i]-x)*k);dirty=true}}}
   if(dirty&&gl&&w&&h){dirty=false;draw(w,h);labels()}requestAnimationFrame(frame)}let half0=false;
 // ---------- controls ----------
 function step(k){cur=Math.max(0,Math.min(N-1,k));t=0;focus=null;ui();redraw()}
 function play(on){playing=on;if(on){if(mode==='build'){if(cur===N-1&&t===1)step(0);else if(t===1)step(cur+1)}else gT=apart>.5?0:1}else gT=null;bar()}
 function setMode(m){mode=m;play(false);focus=null;user=false;t=1;ui();redraw()}
-function card(){const c=$('#card');c.replaceChildren();if(mode==='build'){const s=D.steps[cur];c.append(el('div',{className:'n',textContent:`Step ${cur+1} of ${N}`}),el('h2',{textContent:s.title}));if(s.text)c.append(el('p',{textContent:s.text}))}
+function card(){const c=$('#card');c.replaceChildren();if(mode==='build'){const s=D.steps[cur];c.append(el('div',{className:'n',textContent:`Step ${cur+1} of ${N}`+(s.group?' · '+s.group:'')}),el('h2',{textContent:s.title}));if(s.text)c.append(el('p',{textContent:s.text}))}
   if(focus){const p=parts[focus[0]];if(mode==='apart')c.append(el('h2',{textContent:p.name}),el('p',{textContent:`${focus.length>1?focus.length+' of these. ':''}Goes on in step ${p.step+1}.`}));c.append(el('div',{className:'row'},el('button',{textContent:'Show the rest',onclick(){focus=null;ui();redraw()}}),el('button',{textContent:'Hide '+(focus.length>1?'these':'this'),onclick(){focus.forEach(i=>parts[i].hide=true);focus=null;ui();redraw()}})))}
   else if(mode==='apart'&&D.intro&&!names)c.append(el('p',{textContent:D.intro}));c.hidden=!c.childNodes.length}
 const count=()=>{const c=$('#count');if(c)c.textContent=mode==='build'?`${cur+1} / ${N}`:Math.round(apart*100)+'% apart'};
@@ -173,7 +184,7 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.ctrlKey||e.metaK
 addEventListener('resize',redraw);matchMedia('(prefers-color-scheme:dark)').onchange=redraw;
 $('#pdf').onclick=()=>{const keep={mode,cur,t,apart,focus,user,tgt,half,w:cv.width,h:cv.height},P=$('#print');mode='build';focus=null;document.documentElement.dataset.theme='light';P.replaceChildren(el('h1',{textContent:D.title}));if(D.intro)P.append(el('p',{textContent:D.intro}));
   const tb=el('table');kinds.forEach(k=>tb.append(el('tr',{},el('td',{textContent:k.ids.length+'×'}),el('td',{textContent:k.name}))));P.append(el('h2',{textContent:'What you need'}),tb);cv.width=1200;cv.height=900;
-  const done=[],keepPitch=pitch;D.steps.forEach((s,k)=>{cur=k;t=.4;pitch=s.into!=null&&AX===2?.5:-.48;const g=wanted(4/3);if(g){tgt=g.t;half=g.h}draw(1200,900);const im=el('img',{src:cv.toDataURL('image/png'),alt:''});done.push(im.decode().catch(()=>0));P.append(el('section',{},im,el('div',{},el('h2',{textContent:`${k+1}. ${s.title}`}),el('p',{textContent:s.text||''}))))});
+  const done=[],keepPitch=pitch;D.steps.forEach((s,k)=>{cur=k;t=.4;pitch=s.into!=null&&s.axis===2?.5:-.48;const g=wanted(4/3);if(g){tgt=g.t;half=g.h}draw(1200,900);const im=el('img',{src:cv.toDataURL('image/png'),alt:''});done.push(im.decode().catch(()=>0));P.append(el('section',{},im,el('div',{},el('h2',{textContent:`${k+1}. ${s.title}`}),el('p',{textContent:s.text||''}))))});
   if(q.get('theme'))document.documentElement.dataset.theme=q.get('theme');else delete document.documentElement.dataset.theme;pitch=keepPitch;({mode,cur,t,apart,focus,user,tgt,half}=keep);cv.width=keep.w;cv.height=keep.h;redraw();Promise.all(done).then(()=>print())};
 const h0=location.hash.match(/step=(\d+)/);if(h0)cur=Math.min(N,Math.max(1,+h0[1]))-1;if(location.hash==='#apart')mode='apart';ui();if(gl)requestAnimationFrame(frame);
 window.explodeGuide={step,setMode,setApart(x){gT=null;apart=x;redraw()},labels(on){names=on;$('#names').setAttribute('aria-pressed',on);card();redraw()},state:()=>({mode,cur,t,apart,half})};
